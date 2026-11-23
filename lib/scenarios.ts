@@ -2,7 +2,7 @@
 import {
   State, initialState, bookFirst, currentRound, HOUR, MIN, DAY, submitFeedback, nextRound, toFinal,
   waitlist, reject, approve, markNoShow, interviewerBail, reschedule, bookingWindow, saveScholarship,
-  sendOffer, escalate, pay, checkExpiry, act, disqualify,
+  sendOffer, escalate, pay, checkExpiry, act, disqualify, disqualifyLate,
 } from "./model";
 
 export type Scenario = {
@@ -59,6 +59,8 @@ export const SCENARIOS: Scenario[] = [
   { id: "A15", group: "Flow A · Lead", title: "Waitlisted (borderline)", rule: "Stays in funnel · no reapply · can update profile · reviewed each round.", route: "/lead", build: (s) => { completeRound(s); toFinal(s); waitlist(s, "Adhiraj"); } },
   { id: "A16", group: "Flow A · Lead", title: "Waitlist profile update", rule: "Waitlisted lead updates profile; counsellor sees it on CRM.", route: "/lead", build: (s) => { completeRound(s); toFinal(s); waitlist(s, "Adhiraj"); s.ui.editProfile = true; } },
   { id: "A17", group: "Flow A · Lead", title: "Rejected → cooldown reapply", rule: "Worst profiles only · reapply after ~1 month at full application fee.", route: "/lead", build: (s) => { completeRound(s); toFinal(s); reject(s, "Adhiraj"); } },
+  { id: "A19", group: "Flow A · Lead", title: "Disqualified after interview (verification)", rule: "Post-interview verification fails (work experience unverified) → disqualified, not rejected; reason shown; may apply to a future intake.", route: "/lead", build: (s) => { completeRound(s); nextRound(s); completeRound(s); toFinal(s); disqualifyLate(s, "Adhiraj", "experience_unverified"); } },
+  { id: "A20", group: "Flow A · Lead", title: "Disqualified after offer (offer withdrawn)", rule: "Misrepresentation found while offer is live → offer withdrawn; not eligible to reapply; dispute via counsellor.", route: "/lead", build: (s) => { offerLive(s); disqualifyLate(s, "Vidit", "misrepresentation"); } },
   { id: "A18", group: "Flow A · Lead", title: "Late cohort: reject blocked → waitlist", rule: "Late in cohort → waitlist, don’t reject.", route: "/admin", build: (s) => { completeRound(s); toFinal(s); s.cfg.lateCohort = true; s.ui.adTab = "lead"; } },
   // ---- Interviewer
   { id: "I1", group: "Interviewer platform", title: "Onboarding + contract sign", rule: "Mentor-dashboard reuse · contractor · ₹700 per completed interview.", route: "/interviewer", build: (s) => { s.iv.onboarded = false; s.iv.contractSigned = false; s.ui.ivTab = "onboarding"; } },

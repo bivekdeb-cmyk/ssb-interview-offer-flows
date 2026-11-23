@@ -125,6 +125,7 @@ export type State = {
     notice: null | "bail" | "reopened" | "next_round";
     rejectedAt: number | null;
     dqAt: number | null;
+    dq?: { phase: "screening" | "post_interview" | "post_offer"; reason: DqReason } | null;
     profileUpdates: { at: number; note: string }[];
     unblocks: number;
   };
@@ -178,6 +179,7 @@ export function initialState(): State {
       notice: null,
       rejectedAt: null,
       dqAt: null,
+      dq: null,
       profileUpdates: [],
       unblocks: 0,
     },
@@ -468,10 +470,60 @@ export const ELIGIBILITY: { label: string; met: boolean; note: string }[] = [
   { label: "Application form complete and verified", met: true, note: "Submitted 4 Nov" },
 ];
 
+/** Reasons for disqualifying a lead after the interview (illustrative — not in the scope doc). */
+export type DqReason = "experience_unverified" | "documents_failed" | "misrepresentation" | "proctoring";
+export const DQ_REASONS: Record<DqReason, { label: string; lead: string; detail: string; canReapply: boolean }> = {
+  experience_unverified: {
+    label: "Work experience couldn’t be verified",
+    lead: "We couldn’t verify the work experience in your application",
+    detail: "During background verification, your employment dates didn’t match the 2 years of full-time experience required for this intake.",
+    canReapply: true,
+  },
+  documents_failed: {
+    label: "Documents failed verification",
+    lead: "Your documents didn’t pass verification",
+    detail: "One or more of the documents you shared couldn’t be verified with the issuing institution or employer.",
+    canReapply: true,
+  },
+  misrepresentation: {
+    label: "Misrepresentation in application",
+    lead: "Information in your application didn’t match our verification",
+    detail: "Details in your application (employer and role) didn’t match what we found during verification. Under our admissions policy this makes the application ineligible.",
+    canReapply: false,
+  },
+  proctoring: {
+    label: "Interview integrity / proctoring violation",
+    lead: "Your interview didn’t meet our integrity guidelines",
+    detail: "The proctoring review of your interview flagged a violation of the interview guidelines you accepted before joining.",
+    canReapply: false,
+  },
+};
+
+/** Disqualify after interviews (or after an offer): verification / integrity, not performance. */
+export function disqualifyLate(s: State, by: string, reason: DqReason) {
+  const postOffer = s.lead.stage === "approved" && ["live", "expired", "letters", "scholarship"].includes(s.offer.status);
+  const phase = postOffer ? "post_offer" : "post_interview";
+  const r = DQ_REASONS[reason];
+  if (postOffer) {
+    s.offer.revisions.unshift({ at: s.now, kind: "Withdrawn", note: `Offer withdrawn · ${r.label}`, version: s.offer.version });
+    s.offer.status = "none";
+    s.offer.deadline = null;
+  }
+  s.lead.stage = "disqualified";
+  s.lead.dqAt = s.now;
+  s.lead.dq = { phase, reason };
+  act(s, by, `Disqualified ${postOffer ? "after offer (offer withdrawn)" : "after interview"} · reason: ${r.label}${r.canReapply ? " · may apply to a future intake" : " · not eligible to reapply"}`, true);
+  email(s, "An update on your application", [
+    `Hi ${s.lead.first}, we need to share an important update on your application.`,
+    `${r.lead}.${postOffer ? " As a result, your offer has been withdrawn." : ""} Details are on your dashboard.`,
+  ], "Open dashboard", "Disqualified");
+}
+
 /** Disqualified at application review: doesn't meet eligibility, never reaches interviews. */
 export function disqualify(s: State, by: string) {
   s.lead.stage = "disqualified";
   s.lead.dqAt = s.now;
+  s.lead.dq = { phase: "screening", reason: "experience_unverified" };
   act(s, by, "Disqualified at application review · eligibility not met (work experience) · no interview");
   email(s, "An update on your application", [
     `Hi ${s.lead.first}, thank you for applying to Scaler School of Business.`,

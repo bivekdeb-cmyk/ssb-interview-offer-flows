@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import {
   bookingWindow, book, currentRound, fmt, hoursUntil, slotById, RESCHEDULE_CUTOFF_H, MAX_ROUNDS, reschedule, nextMidnight,
   dayKey, MIN, INTERVIEW_MIN, BUFFER_MIN, COOLDOWN_DAYS, DAY, FEES, scholarship, pay, submitOnboarding, updateProfile,
-  RESCHEDULE_REASONS, State, completedRounds, ELIGIBILITY,
+  RESCHEDULE_REASONS, State, completedRounds, ELIGIBILITY, DQ_REASONS,
 } from "@/lib/model";
 import { Avatar, Btn, Card, Field, IllusCard, Intro, KV, Logo, Notice, Tag } from "@/components/ui";
 import { IMG } from "@/lib/images";
@@ -55,11 +55,14 @@ export default function LeadPage() {
       } as Record<string, string>)[L.stage] ?? "";
   const offerSub = accepted ? "Seat confirmed" : !offerStage ? "Unlocks after interview" : s.offer.status === "live" ? `Pay by ${fmt.date(s.offer.deadline!)}` : s.offer.status === "expired" ? "Expired · talk to counsellor" : "Being prepared";
   const dq = L.stage === "disqualified";
+  const dqPhase = dq ? (L.dq?.phase ?? "screening") : null;
+  const dqEarly = dqPhase === "screening";
+  const dqLate = dqPhase === "post_interview" || dqPhase === "post_offer";
   const steps: [string, string, "done" | "on" | "dq" | "", React.ReactNode][] = [
     ["Application fee", "Paid · 2 Nov", "done", <Receipt key="a" size={18} />],
-    ["Application form", dq ? "Not eligible" : "Submitted · 4 Nov", dq ? "dq" : "done", <ClipboardText key="b" size={18} />],
-    ["Interview", interviewSub, dq ? "" : offerStage ? "done" : "on", <ChatsCircle key="c" size={18} />],
-    ["Offer", offerSub, accepted ? "done" : offerStage ? "on" : "", <FlagBanner key="d" size={18} />],
+    ["Application form", dqEarly ? "Not eligible" : "Submitted · 4 Nov", dqEarly ? "dq" : "done", <ClipboardText key="b" size={18} />],
+    ["Interview", dqLate ? `${doneRounds} round${doneRounds === 1 ? "" : "s"} · completed` : interviewSub, dqEarly ? "" : dqLate ? "done" : offerStage ? "done" : "on", <ChatsCircle key="c" size={18} />],
+    ["Offer", dqLate ? (dqPhase === "post_offer" ? "Withdrawn" : "Not eligible") : offerSub, dqLate ? "dq" : accepted ? "done" : offerStage ? "on" : "", <FlagBanner key="d" size={18} />],
     ["Onboarding", accepted ? (s.offer.onboarding?.submitted ? "Submitted" : "Complete your form") : "Locked", accepted ? (s.offer.onboarding?.submitted ? "done" : "on") : "", <GraduationCap key="e" size={18} />],
   ];
   const doneCount = steps.filter((x) => x[2] === "done").length;
@@ -686,6 +689,50 @@ function ProfileForm() {
 }
 
 function Disqualified() {
+  const { s } = useStore();
+  const phase = s.lead.dq?.phase ?? "screening";
+  return phase === "screening" ? <DisqualifiedScreening /> : <DisqualifiedLate />;
+}
+
+/** Disqualified after interview or after an offer: verification / integrity, not interview performance. */
+function DisqualifiedLate() {
+  const { s, update } = useStore();
+  const dq = s.lead.dq!;
+  const r = DQ_REASONS[dq.reason];
+  const postOffer = dq.phase === "post_offer";
+  const rounds = completedRounds(s).length;
+  return (
+    <>
+      <Intro title="An important update on your application" sub="Thank you for the time you spent with us through the interview process." status={postOffer ? "Offer withdrawn" : "Disqualified"} tone="red" />
+      <IllusCard name="broken-link" size={170} title={`${r.lead}`} sub={r.detail}>
+        {postOffer && <Notice tone="red" title="Your offer has been withdrawn">The offer letter and payment link are no longer valid. No payment was taken.</Notice>}
+      </IllusCard>
+      <Card title="Where your application stands">
+        <KV rows={[
+          ["Interview rounds", `${rounds} completed`],
+          ["Stage", postOffer ? "Offer (withdrawn)" : "Final review"],
+          ["Reason", r.label],
+          ["Applying again", r.canReapply ? "Allowed for a future intake once this is resolved" : "Not eligible to reapply"],
+        ]} />
+      </Card>
+      <Card title="What you can do next">
+        <ol className="steps" style={{ background: "none", border: 0, padding: 0, gap: 10 }}>
+          <li><b>Think this is a mistake?</b> Share documents (offer letters, payslips, relieving letters) with {s.lead.counsellor.name} within 7 days and the admissions team will review them again.</li>
+          {r.canReapply ? (
+            <li><b>Apply to a future intake</b> once you meet the criteria — your interview history is kept on your profile. The application fee applies again.</li>
+          ) : (
+            <li><b>This decision is final</b> unless the review above changes the outcome. Applications for future intakes won’t be accepted.</li>
+          )}
+        </ol>
+      </Card>
+      <CtaBar title={postOffer ? "Offer withdrawn" : "Disqualified after review"} sub="Share documents within 7 days if you think this is a mistake">
+        <Btn onClick={() => update(callback)}><Headset size={16} /> Talk to your counsellor</Btn>
+      </CtaBar>
+    </>
+  );
+}
+
+function DisqualifiedScreening() {
   const { s, update } = useStore();
   return (
     <>

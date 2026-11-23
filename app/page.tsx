@@ -15,7 +15,7 @@ const FLOW_A: Step[] = [
   { n: "5", main: { t: "Interview — Google Meet, 30 min + 15 buffer", d: "Auto-record → transcript + summary → CRM", go: "A11" }, sides: [{ t: "No-show", d: "No fee · counsellor reopens & rebooks", go: "A10", cls: "side" }, { t: "Interviewer bails", d: "Re-offer slots + notify lead", go: "A9", cls: "side" }] },
   { n: "6", main: { t: "Feedback in interviewer portal", d: "Per-question + yes/no verdict → CRM · gates “completed”", go: "I3" } },
   { n: "?", q: true, main: { t: "Another round? (max 4)", d: "R2–R4 for second/third opinion or intent-led push", go: "A12" }, sides: [{ t: "Cap reached at R4", d: "Only path left is final verdict", go: "A13", cls: "side" }], arrow: "no" },
-  { n: "8", main: { t: "Final verdict — Adhiraj / Vidit", d: "Sales can advocate borderline profiles on intent", go: "A14" } },
+  { n: "8", main: { t: "Final verdict — Adhiraj / Vidit", d: "Sales can advocate borderline profiles on intent", go: "A14" }, sides: [{ t: "Disqualified after interview", d: "Verification / integrity fails — not performance", go: "A19", cls: "side" }] },
 ];
 const A_OUT: N[] = [
   { t: "Approved → O2A offer flow", d: "Next stage", go: "O4", cls: "ok" },
@@ -28,7 +28,7 @@ const FLOW_B: Step[] = [
   { n: "3", main: { t: "Scholarship module", d: "Rubric 5×0–2 → tier → % · counsellor ±5% · deducts from tuition, never admission fee", go: "O4" }, sides: [{ t: ">5% change", d: "Needs logged Vidit approval", go: "O5", cls: "side" }] },
   { n: "4", main: { t: "Letters auto-generated", d: "Provisional admission + scholarship letter · official SSB ID · preview/audit", go: "O6" } },
   { n: "5", main: { t: "Email + dashboard in sync", d: "No delta in time", go: "L1" } },
-  { n: "6", main: { t: "Payment on dashboard", d: "PhonePe primary + Razorpay backup · timer default 7 days, counsellor-settable", go: "L2" }, sides: [{ t: "PhonePe fails", d: "Razorpay backup inline", go: "L4", cls: "side" }, { t: "In parallel", d: "Counsellor + leadership calls · campus visits", cls: "side" }] },
+  { n: "6", main: { t: "Payment on dashboard", d: "PhonePe primary + Razorpay backup · timer default 7 days, counsellor-settable", go: "L2" }, sides: [{ t: "PhonePe fails", d: "Razorpay backup inline", go: "L4", cls: "side" }, { t: "In parallel", d: "Counsellor + leadership calls · campus visits", cls: "side" }, { t: "Disqualified → offer withdrawn", d: "Misrepresentation found while offer is live", go: "A20", cls: "side" }] },
   { n: "?", q: true, main: { t: "Paid by deadline?", d: "", go: "L3" }, sides: [{ t: "Expired → counsellor action", d: "Resend · extend · change scholarship · no auto-waitlist", go: "L5", cls: "side" }, { t: "Revised offer", d: "New link + revised letter + history", go: "L6", cls: "side" }], arrow: "yes" },
   { n: "8", main: { t: "Accepted — admission fee paid", d: "Auto-marked on reconciliation", go: "L7", cls: "ok" } },
   { n: "9", main: { t: "Congratulations + onboarding form", d: "From Shan + Adhiraj · loan-takers: financial-docs sub-flow → CRM", go: "L8" }, sides: [{ t: "FBM applicant", d: "No salary slips / last-org fields", go: "L9", cls: "side" }] },

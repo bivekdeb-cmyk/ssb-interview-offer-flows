@@ -5,6 +5,7 @@ import {
   approve, bookingWindow, COHORT, completedRounds, currentRound, DAY, escalate, extendOffer, FEES, FEEDBACK_QS, fmt, interviewerBail,
   INTERVIEW_MIN, MAX_ROUNDS, MIN, MIN_ROUNDS_FOR_OFFER, markNoShow, nextRound, reject, reopenBooking, resendOffer, Role, RUBRIC,
   saveScholarship, scholarship, sendOffer, State, TIERS, toFinal, uphold, waitlist, COOLDOWN_DAYS, UI, email, act,
+  DQ_REASONS, DqReason, disqualifyLate,
 } from "@/lib/model";
 import { Btn, Card, Field, IllusCard, Intro, KV, Notice, Tag } from "@/components/ui";
 import { AddressBook, CalendarDots, EnvelopeSimple, GearSix, Medal, Timer, UsersThree } from "@phosphor-icons/react";
@@ -187,6 +188,7 @@ function LeadCard() {
               {L.profileUpdates.map((u, i) => <div key={i} className="small"><b>{fmt.date(u.at)}</b> · {u.note}</div>)}
             </Card>
           )}
+          {["round_done", "decision_pending", "waitlisted", "approved"].includes(L.stage) && <DisqualifyCard />}
           <Card title="Permissions">
             <span className="small muted">“Approved for offer” is a reserved activity — {canReserve ? `you (${who(s)}) can add it.` : "only Adhiraj or Vidit can add it. Switch role in the header to try."}</span>
           </Card>
@@ -282,7 +284,12 @@ function Actions() {
       );
     case "disqualified":
       return (
-        <Card title="Disqualified at application review" sub="Eligibility not met (work experience). No interview was scheduled. The lead can apply to a future intake once eligible." className="tint">
+        <Card
+          title={L.dq?.phase === "post_offer" ? "Disqualified after offer · offer withdrawn" : L.dq?.phase === "post_interview" ? "Disqualified after interview" : "Disqualified at application review"}
+          sub={L.dq && L.dq.phase !== "screening"
+            ? `${DQ_REASONS[L.dq.reason].label} · ${DQ_REASONS[L.dq.reason].canReapply ? "may apply to a future intake" : "not eligible to reapply"} · lead can share documents within 7 days for review`
+            : "Eligibility not met (work experience). No interview was scheduled. The lead can apply to a future intake once eligible."}
+          className="tint">
           <div className="row">
             <Btn kind="secondary" onClick={() => update((d) => { d.lead.stage = "shortlisted"; d.lead.dqAt = null; act(d, who(d), "Disqualification reversed after re-check → shortlisted"); })}>Re-check → shortlist</Btn>
           </div>
@@ -304,6 +311,27 @@ function Actions() {
       );
   }
   return null;
+}
+
+function DisqualifyCard() {
+  const { s, update } = useStore();
+  const [reason, setReason] = useState<DqReason | "">("");
+  const postOffer = s.lead.stage === "approved";
+  return (
+    <Card title="Disqualify (verification / integrity)" sub={postOffer ? "Withdraws the live offer. Not for interview performance — use Reject for that." : "Not for interview performance — use Reject for that."}>
+      <Field label="Reason" req>
+        <select value={reason} onChange={(e) => setReason(e.target.value as DqReason)}>
+          <option value="">Select a reason</option>
+          {(Object.keys(DQ_REASONS) as DqReason[]).map((k) => (
+            <option key={k} value={k}>{DQ_REASONS[k].label}{DQ_REASONS[k].canReapply ? "" : " · no reapply"}</option>
+          ))}
+        </select>
+      </Field>
+      <Btn kind="danger" disabled={!reason} onClick={() => reason && update((d) => disqualifyLate(d, who(d), reason))}>
+        {postOffer ? "Withdraw offer & disqualify" : "Disqualify lead"}
+      </Btn>
+    </Card>
+  );
 }
 
 // ---------------- Booking control ----------------
