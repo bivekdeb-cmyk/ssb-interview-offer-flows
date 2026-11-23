@@ -9,7 +9,7 @@ type Step = { n: string; q?: boolean; main: N; sides?: N[]; arrow?: string };
 
 const FLOW_A: Step[] = [
   { n: "1", main: { t: "Interviewer platform shares slots", d: "Mentor-dashboard reuse · onboarding + contract · self-serve add/remove · ₹700 per completed", go: "I2" } },
-  { n: "2", main: { t: "Counsellor shortlists on CRM", d: "Email: “status updated — check your dashboard”", go: "A1" } },
+  { n: "2", main: { t: "Counsellor shortlists on CRM", d: "Email: “status updated — check your dashboard”", go: "A1" }, sides: [{ t: "Not eligible → disqualified", d: "Fails eligibility at application review · no interview", go: "A0", cls: "side" }] },
   { n: "3", main: { t: "Candidate books own slot", d: "Next 3 days visible · 3-3-3 · FOMO UI · no deadline for now · non-bookers tracked", go: "A2" }, sides: [{ t: "Window exhausted → next 3", d: "Visible days set in admin tool", go: "A3", cls: "side" }, { t: "No interviewer supply", d: "Holding state + callback", go: "A4", cls: "side" }] },
   { n: "4", main: { t: "Confirmation screen", d: "Join link · calendar · prep kit · AI mock (Anshuman voice) · request-callback", go: "A5" }, sides: [{ t: "Reschedule — free for now", d: "≥24 h before · reason mandatory · doc optional · per-user count", go: "A6", cls: "side" }, { t: "<24 h → locked", d: "Contact counsellor instead", go: "A7", cls: "side" }] },
   { n: "5", main: { t: "Interview — Google Meet, 30 min + 15 buffer", d: "Auto-record → transcript + summary → CRM", go: "A11" }, sides: [{ t: "No-show", d: "No fee · counsellor reopens & rebooks", go: "A10", cls: "side" }, { t: "Interviewer bails", d: "Re-offer slots + notify lead", go: "A9", cls: "side" }] },

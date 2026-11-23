@@ -16,7 +16,7 @@ const who = (s: State) => (s.role === "counsellor" ? "Riya Kapoor" : s.role === 
 
 const STAGE_TAG: Record<string, [string, "green" | "amber" | "red" | "gray" | "blue"]> = {
   shortlisted: ["Shortlisted", "gray"], booked: ["Booked", "green"], round_done: ["Round complete", "amber"], no_show: ["No-show", "red"],
-  decision_pending: ["Decision pending", "amber"], waitlisted: ["Waitlisted", "blue"], rejected: ["Rejected", "red"], approved: ["Approved for offer", "green"],
+  decision_pending: ["Decision pending", "amber"], waitlisted: ["Waitlisted", "blue"], rejected: ["Rejected", "red"], disqualified: ["Disqualified · not eligible", "red"], approved: ["Approved for offer", "green"],
   offer_live: ["Offer live", "green"], accepted: ["Accepted", "green"], expired: ["Offer expired", "red"],
 };
 
@@ -277,6 +277,14 @@ function Actions() {
           <div className="row">
             <Btn kind="secondary" onClick={() => update((d) => { d.lead.stage = "decision_pending"; act(d, by, "Waitlist review → back to decision"); })}>Re-review now</Btn>
             {L.round < MAX_ROUNDS && <Btn kind="ghost" onClick={() => update((d) => nextRound(d))}>Invite to another round</Btn>}
+          </div>
+        </Card>
+      );
+    case "disqualified":
+      return (
+        <Card title="Disqualified at application review" sub="Eligibility not met (work experience). No interview was scheduled. The lead can apply to a future intake once eligible." className="tint">
+          <div className="row">
+            <Btn kind="secondary" onClick={() => update((d) => { d.lead.stage = "shortlisted"; d.lead.dqAt = null; act(d, who(d), "Disqualification reversed after re-check → shortlisted"); })}>Re-check → shortlist</Btn>
           </div>
         </Card>
       );

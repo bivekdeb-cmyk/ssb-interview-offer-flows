@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import {
   bookingWindow, book, currentRound, fmt, hoursUntil, slotById, RESCHEDULE_CUTOFF_H, MAX_ROUNDS, reschedule, nextMidnight,
   dayKey, MIN, INTERVIEW_MIN, BUFFER_MIN, COOLDOWN_DAYS, DAY, FEES, scholarship, pay, submitOnboarding, updateProfile,
-  RESCHEDULE_REASONS, State, completedRounds,
+  RESCHEDULE_REASONS, State, completedRounds, ELIGIBILITY,
 } from "@/lib/model";
 import { Avatar, Btn, Card, Field, IllusCard, Intro, KV, Logo, Notice, Tag } from "@/components/ui";
 import { IMG } from "@/lib/images";
@@ -30,7 +30,7 @@ function screenName(s: State): string {
     if (s.now > r.start + INTERVIEW_MIN * MIN) return "Interview done · awaiting feedback";
     return "Booked · confirmation & prep";
   }
-  return ({ shortlisted: s.ui.review ? "Review slot" : "Book slot", round_done: "Round complete", no_show: "No-show", decision_pending: "Decision pending", waitlisted: s.ui.editProfile ? "Waitlist · update profile" : "Waitlisted", rejected: "Rejected · cooldown" } as Record<string, string>)[L.stage] ?? L.stage;
+  return ({ shortlisted: s.ui.review ? "Review slot" : "Book slot", round_done: "Round complete", no_show: "No-show", decision_pending: "Decision pending", waitlisted: s.ui.editProfile ? "Waitlist · update profile" : "Waitlisted", rejected: "Rejected · cooldown", disqualified: "Disqualified · not eligible" } as Record<string, string>)[L.stage] ?? L.stage;
 }
 
 export default function LeadPage() {
@@ -51,12 +51,14 @@ export default function LeadPage() {
         decision_pending: "Final review",
         waitlisted: "On waitlist",
         rejected: "Not moving forward",
+        disqualified: "Not eligible",
       } as Record<string, string>)[L.stage] ?? "";
   const offerSub = accepted ? "Seat confirmed" : !offerStage ? "Unlocks after interview" : s.offer.status === "live" ? `Pay by ${fmt.date(s.offer.deadline!)}` : s.offer.status === "expired" ? "Expired · talk to counsellor" : "Being prepared";
-  const steps: [string, string, "done" | "on" | "", React.ReactNode][] = [
+  const dq = L.stage === "disqualified";
+  const steps: [string, string, "done" | "on" | "dq" | "", React.ReactNode][] = [
     ["Application fee", "Paid · 2 Nov", "done", <Receipt key="a" size={18} />],
-    ["Application form", "Submitted · 4 Nov", "done", <ClipboardText key="b" size={18} />],
-    ["Interview", interviewSub, offerStage ? "done" : "on", <ChatsCircle key="c" size={18} />],
+    ["Application form", dq ? "Not eligible" : "Submitted · 4 Nov", dq ? "dq" : "done", <ClipboardText key="b" size={18} />],
+    ["Interview", interviewSub, dq ? "" : offerStage ? "done" : "on", <ChatsCircle key="c" size={18} />],
     ["Offer", offerSub, accepted ? "done" : offerStage ? "on" : "", <FlagBanner key="d" size={18} />],
     ["Onboarding", accepted ? (s.offer.onboarding?.submitted ? "Submitted" : "Complete your form") : "Locked", accepted ? (s.offer.onboarding?.submitted ? "done" : "on") : "", <GraduationCap key="e" size={18} />],
   ];
@@ -81,7 +83,7 @@ export default function LeadPage() {
       <nav className="mstepper" aria-label="Application progress">
         {steps.map(([t, , st], i) => (
           <div key={t} className={`ms-step ${st || "todo"}`} aria-current={st === "on" ? "step" : undefined}>
-            <span className="ms-n">{st === "done" ? <Check size={12} weight="bold" /> : i + 1}</span>
+            <span className="ms-n">{st === "done" ? <Check size={12} weight="bold" /> : st === "dq" ? <X size={12} weight="bold" /> : i + 1}</span>
             <span className="ms-t">{t}</span>
           </div>
         ))}
@@ -134,7 +136,7 @@ export default function LeadPage() {
           <ol className="tl">
             {steps.map(([t, sub, st, ic]) => (
               <li key={t} className={`tl-step ${st || "todo"}`}>
-                <span className="tl-ic">{st === "done" ? <Check size={16} weight="bold" /> : st === "" ? <LockSimple size={16} /> : ic}</span>
+                <span className="tl-ic">{st === "done" ? <Check size={16} weight="bold" /> : st === "dq" ? <X size={16} weight="bold" /> : st === "" ? <LockSimple size={16} /> : ic}</span>
                 <span className="tl-txt" title={sub}>
                   <b>{t}</b>
                 </span>
@@ -184,6 +186,8 @@ function LeadMain() {
       return s.ui.editProfile ? <ProfileForm /> : <Waitlisted />;
     case "rejected":
       return <Rejected />;
+    case "disqualified":
+      return <Disqualified />;
   }
   return null;
 }
@@ -676,6 +680,39 @@ function ProfileForm() {
       <CtaBar title="Share your update" sub="Visible to the admissions team">
         <Btn kind="secondary" onClick={() => update((d) => (d.ui.editProfile = false))}>Cancel</Btn>
         <Btn onClick={() => { setTried(true); if (kind && note) update((d) => updateProfile(d, `${kind}: ${note}`)); }}>Save update</Btn>
+      </CtaBar>
+    </>
+  );
+}
+
+function Disqualified() {
+  const { s, update } = useStore();
+  return (
+    <>
+      <Intro title="An update on your application" sub="Thank you for applying to Scaler School of Business. We’ve reviewed your application." status="Not eligible" tone="red" />
+      <Card title="You don’t meet the eligibility criteria for this intake" sub="Your application was reviewed against the programme’s eligibility requirements. This isn’t a judgement of your potential — the criteria are fixed for every applicant.">
+        <div className="elig">
+          {ELIGIBILITY.map((c) => (
+            <div key={c.label} className={`elig-row ${c.met ? "met" : "unmet"}`}>
+              <span className="elig-ic">{c.met ? <Check size={14} weight="bold" /> : <X size={14} weight="bold" />}</span>
+              <div>
+                <b>{c.label}</b>
+                <span>{c.note}</span>
+              </div>
+              <Tag tone={c.met ? "green" : "red"}>{c.met ? "Met" : "Not met"}</Tag>
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Card title="What you can do next">
+        <ol className="steps" style={{ background: "none", border: 0, padding: 0, gap: 10 }}>
+          <li><b>Apply to a future intake</b> once you meet the criteria — your details are saved, so it only takes a few minutes. The application fee applies again.</li>
+          <li><b>Think something’s wrong?</b> If your work experience or documents weren’t read correctly, talk to {s.lead.counsellor.name} and they’ll re-check your application.</li>
+        </ol>
+        <Notice tone="gray" title="About your application fee">The application fee is non-refundable, as mentioned when you applied.</Notice>
+      </Card>
+      <CtaBar title="Not eligible for this intake" sub="You can apply again once you meet the criteria">
+        <Btn onClick={() => update(callback)}><Headset size={16} /> Talk to your counsellor</Btn>
       </CtaBar>
     </>
   );

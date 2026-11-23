@@ -546,3 +546,21 @@ button.fnode:hover { border-color: var(--g); box-shadow: 0 2px 10px #1d925b1f; }
 .nav-profile { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; white-space: nowrap; line-height: 1; }
 .nav-profile img { display: block; }
 .menu { align-items: center; }
+
+/* ---------- disqualified (eligibility) ---------- */
+.elig { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.elig-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.elig-row:first-child { border-top: 0; }
+.elig-row b { display: block; font-size: 14px; font-weight: 600; }
+.elig-row span { font-size: 12px; color: var(--m2); }
+.elig-ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.elig-row.met .elig-ic { background: var(--tint); color: var(--g); }
+.elig-row.unmet { background: var(--redBg); }
+.elig-row.unmet .elig-ic { background: var(--red); color: #fff; }
+/* sidebar + mobile strip: disqualified step */
+.tl-step.dq .tl-ic { background: var(--redBg); border-color: var(--redL); color: var(--red); }
+.tl-step.dq .tl-txt b { color: var(--red); }
+.ms-step.dq .ms-n { background: var(--redBg); color: var(--red); }
+.ms-step.dq { border-color: var(--red); }
+.ms-step.dq .ms-t { color: var(--red); font-weight: 600; }
+@media (max-width: 640px) { .elig-row { grid-template-columns: 24px minmax(0, 1fr); } .elig-row .tag { grid-column: 2; justify-self: start; } }

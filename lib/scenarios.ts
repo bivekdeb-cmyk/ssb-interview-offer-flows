@@ -2,7 +2,7 @@
 import {
   State, initialState, bookFirst, currentRound, HOUR, MIN, DAY, submitFeedback, nextRound, toFinal,
   waitlist, reject, approve, markNoShow, interviewerBail, reschedule, bookingWindow, saveScholarship,
-  sendOffer, escalate, pay, checkExpiry, act,
+  sendOffer, escalate, pay, checkExpiry, act, disqualify,
 } from "./model";
 
 export type Scenario = {
@@ -41,6 +41,7 @@ function offerLive(s: State) {
 
 export const SCENARIOS: Scenario[] = [
   // ---- Flow A lead
+  { id: "A0", group: "Flow A · Lead", title: "Disqualified at screening (eligibility)", rule: "Doesn’t meet eligibility at application review → no interview; unmet criteria shown; can apply to a future intake once eligible.", route: "/lead", build: (s) => { disqualify(s, "Riya Kapoor"); } },
   { id: "A1", group: "Flow A · Lead", title: "Shortlist email → dashboard", rule: "Shortlist email only says “status updated, check your dashboard”.", route: "/lead", build: (s) => { s.ui.leadTab = "inbox"; } },
   { id: "A2", group: "Flow A · Lead", title: "Book own slot (3-3-3 window + FOMO)", rule: "Only next 3 days visible · seats-left meter + refresh timer · no booking deadline.", route: "/lead", build: () => {} },
   { id: "A3", group: "Flow A · Lead", title: "Window exhausted → next 3 days", rule: "When the visible 3 days fill up, the next 3 days open.", route: "/lead", build: (s) => { const w = bookingWindow(s); w.slots.forEach((x) => (x.taken = true)); } },

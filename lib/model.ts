@@ -49,6 +49,7 @@ export type Stage =
   | "decision_pending"
   | "waitlisted"
   | "rejected"
+  | "disqualified"
   | "approved";
 
 export type Slot = { id: string; start: number; iv: string; taken: boolean; removed: boolean };
@@ -123,6 +124,7 @@ export type State = {
     noShows: number;
     notice: null | "bail" | "reopened" | "next_round";
     rejectedAt: number | null;
+    dqAt: number | null;
     profileUpdates: { at: number; note: string }[];
     unblocks: number;
   };
@@ -175,6 +177,7 @@ export function initialState(): State {
       noShows: 0,
       notice: null,
       rejectedAt: null,
+      dqAt: null,
       profileUpdates: [],
       unblocks: 0,
     },
@@ -456,6 +459,24 @@ export function waitlist(s: State, by: string) {
     `Hi ${s.lead.first}, you’re on our waitlist.`,
     "Your application stays active and is reviewed each round. You can keep your profile up to date from your dashboard.",
   ], "Open dashboard", "Waitlist");
+}
+
+// Eligibility criteria checked at application review (illustrative values — not in the scope doc).
+export const ELIGIBILITY: { label: string; met: boolean; note: string }[] = [
+  { label: "Graduation completed", met: true, note: "B.Com, 2021" },
+  { label: "Minimum 2 years of full-time work experience", met: false, note: "Your application shows 1 year 4 months" },
+  { label: "Application form complete and verified", met: true, note: "Submitted 4 Nov" },
+];
+
+/** Disqualified at application review: doesn't meet eligibility, never reaches interviews. */
+export function disqualify(s: State, by: string) {
+  s.lead.stage = "disqualified";
+  s.lead.dqAt = s.now;
+  act(s, by, "Disqualified at application review · eligibility not met (work experience) · no interview");
+  email(s, "An update on your application", [
+    `Hi ${s.lead.first}, thank you for applying to Scaler School of Business.`,
+    "After reviewing your application, you don’t meet the eligibility criteria for this intake. Details are on your dashboard.",
+  ], "Open dashboard", "Disqualified");
 }
 
 export function reject(s: State, by: string) {

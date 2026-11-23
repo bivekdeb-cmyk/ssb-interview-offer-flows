@@ -231,6 +231,7 @@ export function Stats() {
     ["Decision pending", (x) => x.stage === "decision_pending"],
     ["Waitlisted", (x) => x.stage === "waitlisted"],
     ["Rejected", (x) => x.stage === "rejected"],
+    ["Disqualified (eligibility)", (x) => x.stage === "disqualified"],
     ["Offer live", (x) => x.stage === "offer_live"],
     ["Offer expired", (x) => x.stage === "expired"],
     ["Accepted", (x) => x.stage === "accepted"],
