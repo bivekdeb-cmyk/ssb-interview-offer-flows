@@ -20,6 +20,10 @@ export function useGo() {
   };
 }
 
+/** Compact clock label for the top bar: "3 Dec, 10:00 AM IST" (year lives in the menu header). */
+const clockLabel = (ms: number) =>
+  `${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }).format(ms)}, ${fmt.time(ms)} IST`;
+
 export function TopNav() {
   const path = usePathname();
   const { s, reset, jump, scenario, panel, setPanel, device, setDevice } = useStore();
@@ -37,13 +41,23 @@ export function TopNav() {
     go(SCENARIOS[n].id);
   };
   const tj = (m: Parameters<typeof jump>[0]) => { jump(m); setClock(false); };
+  // Clock menu closes on outside click and Esc (not only on mouse-leave).
+  const clockRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!clock) return;
+    const click = (e: MouseEvent) => { if (clockRef.current && !clockRef.current.contains(e.target as Node)) setClock(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setClock(false); };
+    document.addEventListener("mousedown", click);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
+  }, [clock]);
   return (
     <header className="topnav">
       <div className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/ssb-mark.svg" width={22} height={30} alt="" />
         <div>
-          <b>SSB · UG Admissions <span className="vtag">v2 · post design review</span></b>
+          <b>SSB · UG Admissions · v2 design</b>
           <small>Dashboard &amp; application · interactive prototype</small>
         </div>
       </div>
@@ -72,12 +86,12 @@ export function TopNav() {
           <DeviceMobile size={16} /> <span className="lbl">Mobile</span>
         </button>
       </div>
-      <div style={{ position: "relative" }}>
+      <div style={{ position: "relative" }} ref={clockRef}>
         <button className={`tool clock${clock ? " on" : ""}`} onClick={() => setClock(!clock)} aria-expanded={clock} aria-label={`Prototype clock: ${fmt.dt(s.now)} IST. Jump in time`} title={`Simulated time: ${fmt.dt(s.now)} IST`}>
-          <Clock size={16} /> <span className="lbl">{fmt.dt(s.now)}</span> <CaretDown size={12} />
+          <Clock size={16} /> <span className="lbl">{clockLabel(s.now)}</span> <CaretDown size={12} />
         </button>
         {clock && (
-          <div className="pop" onMouseLeave={() => setClock(false)}>
+          <div className="pop clock-pop" onMouseLeave={() => setClock(false)}>
             <div className="hd">Simulated time · {fmt.dt(s.now)} IST</div>
             {JUMPS.filter((j) => j.when(s)).map((j) => (
               <button key={j.id} onClick={() => tj(j.id)}>{j.label}</button>
@@ -147,8 +161,8 @@ export function Panel() {
                   >
                     <span className="id">{x.id}</span>
                     <div>
-                      <b>{x.title}{x.added && <span className="new-pill">New</span>}</b>
-                      <span>{x.rule}</span>
+                      <b>{x.title}{x.rule.startsWith("v2:") && <span className="new-pill">Changed in v2</span>}</b>
+                      <span>{x.rule.replace(/^v2:\s*/, "")}</span>
                     </div>
                   </button>
                 ))}

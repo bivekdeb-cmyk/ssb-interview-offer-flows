@@ -10,7 +10,7 @@ import { StoreProvider } from "@/lib/store";
 import { Shell } from "@/components/shell";
 
 export const metadata: Metadata = {
-  title: "SSB · BBA admissions",
+  title: "SSB · UG admissions v2",
   description: "Interactive prototype of the SSB UG (BBA) applicant dashboard and application flow.",
 };
 

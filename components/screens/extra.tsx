@@ -1,24 +1,24 @@
 "use client";
-// AREA 5 · Extracurriculars (66–68), video essay (70–72), review (80–83), submitted (90–91).
+// AREA 4 (v2) · Extracurriculars (66–68), video essay on VideoAsk (70–72), review & submit (80–82), read-only after submit (90–91).
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  ArrowCounterClockwise, ArrowRight, CaretDown, CheckCircle, CircleNotch, Copy, Eye, FileText, GraduationCap, Info, Lightbulb, LinkSimple,
-  LockSimple, Microphone, PencilSimple, Play, Plus, Pause, Record, Receipt, SealCheck, Stop, Sun, Timer, Trash, Trophy, UploadSimple,
-  VideoCamera, WarningCircle, X, SpeakerHigh, Smiley, Notebook,
+  ArrowCounterClockwise, ArrowRight, CheckCircle, CircleNotch, Eye, FileText, GraduationCap, Lightbulb,
+  PencilSimple, Play, Plus, Pause, Record, Stop, Trash, Trophy, UploadSimple, VideoCamera, WarningCircle, X,
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, SECTIONS, SectionId, fmt, toast, modal } from "@/lib/model";
+import { PROGRAM } from "@/lib/program";
 import * as Acad from "@/lib/slices/academic";
 import {
-  Achievement, Proof, LEVELS, CATEGORIES, YEARS, MAX_ACH, MAX_FILE_KB, LIMITS, DEMO_ACH, blankAchievement, achFilled, achHasError, validateExtra, extraItems,
-  VIDEO_PROMPT, VIDEO_MAX_SEC, VIDEO_MIN_SEC, UPLOAD_MS, PROCESS_MS, mmss, fillExtra,
+  Achievement, Proof, LEVELS, CATEGORIES, YEARS, LIMITS, DEMO_ACH, blankAchievement, achFilled, achHasError, validateExtra, extraItems,
+  VIDEO_MAX_SEC, UPLOAD_MS, mmss, fillExtra,
 } from "@/lib/slices/extra";
 import { Btn, Card, Intro, Notice, Tag } from "../ui";
-import { CtaBar, copyText } from "../portal";
+import { CtaBar } from "../portal";
 
 const CAM = "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=900&q=70";
-const SUBMITTED_MSG = "You can view your answers, but you can no longer change them.";
 
 const kb = (n: number) => (n >= 1024 ? `${(n / 1024).toFixed(1)} MB` : `${n} KB`);
 const scrollTop = () => document.querySelector(".content")?.scrollTo({ top: 0 });
@@ -28,6 +28,7 @@ const focusId = (id: string) => {
   el.scrollIntoView({ block: "center", behavior: "smooth" });
   el.focus({ preventScroll: true });
 };
+const secTitle = (id: SectionId) => SECTIONS.find((x) => x.id === id)?.title ?? "";
 
 /** Confirm dialog (desktop modal · mobile bottom sheet). Esc closes unless busy. */
 function Dialog({ title, children, actions, onClose, busy }: { title: string; children: React.ReactNode; actions: React.ReactNode; onClose: () => void; busy?: boolean }) {
@@ -36,9 +37,16 @@ function Dialog({ title, children, actions, onClose, busy }: { title: string; ch
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [busy, onClose]);
+  // Move focus into the dialog on open; hand it back to the trigger on close.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    box.current?.focus();
+    return () => { if (prev && document.contains(prev)) prev.focus({ preventScroll: true }); };
+  }, []);
   return (
     <div className="scrim x-scrim" onClick={busy ? undefined : onClose}>
-      <div className="modal x-dialog" role="dialog" aria-modal aria-labelledby="x-dlg-t" onClick={(e) => e.stopPropagation()}>
+      <div ref={box} tabIndex={-1} className="modal x-dialog" role="dialog" aria-modal aria-labelledby="x-dlg-t" onClick={(e) => e.stopPropagation()}>
         <div className="row between" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
           <h3 id="x-dlg-t" style={{ fontSize: 18 }}>{title}</h3>
           <button className="x-icon-btn" aria-label="Close" disabled={busy} onClick={onClose}><X size={18} /></button>
@@ -51,9 +59,54 @@ function Dialog({ title, children, actions, onClose, busy }: { title: string; ch
 }
 
 // ===========================================================================
+// Edit from Review (shared): Cancel / Save changes → "Save changes to X?" → back to Review.
+// Exported so Academic details can use the same bar when `s.review.editing === "academic"`.
+// ===========================================================================
+export function backToReview(d: State, saved: boolean) {
+  const id = d.review.editing;
+  if (!saved && id && d.review.snap) (d as unknown as Record<string, unknown>)[id] = JSON.parse(d.review.snap);
+  d.review.editing = null;
+  d.review.saveAsk = false;
+  d.review.snap = null;
+  d.ui.section = "review";
+  if (saved) toast(d, `Changes saved · ${id ? secTitle(id) : "section"} updated`);
+}
+
+/** Sticky bar + confirmation used while a section is opened from Review. `validate` returns false to block the save. */
+export function EditSaveBar({ section, validate }: { section: SectionId; validate?: () => boolean }) {
+  const { s, update } = useStore();
+  const title = secTitle(section);
+  const ask = () => { if (validate && !validate()) return; update((d) => { d.review.saveAsk = true; }); };
+  return (
+    <>
+      <CtaBar title={`Editing · ${title}`} sub="Your changes apply only after you save">
+        <Btn kind="secondary" onClick={() => { update((d) => backToReview(d, false)); scrollTop(); }}>Cancel</Btn>
+        <Btn onClick={ask}><CheckCircle size={16} /> Save changes</Btn>
+      </CtaBar>
+      {s.review.saveAsk && (
+        <Dialog
+          title={`Save changes to ${title}?`}
+          onClose={() => update((d) => { d.review.saveAsk = false; })}
+          actions={<>
+            <Btn kind="secondary" onClick={() => update((d) => { d.review.saveAsk = false; })}>Keep editing</Btn>
+            <Btn onClick={() => { update((d) => backToReview(d, true)); scrollTop(); }}>Save changes</Btn>
+          </>}
+        >
+          <p className="muted" style={{ fontSize: 14 }}>Your updated {title.toLowerCase()} will replace what you had before. You&apos;ll go back to Review and submit.</p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function EditingNotice({ section }: { section: SectionId }) {
+  return <Notice tone="blue" title={`Editing ${secTitle(section).toLowerCase()}`}>Make your changes, then save to go back to Review and submit.</Notice>;
+}
+
+// ===========================================================================
 // Extracurriculars (66–68)
 // ===========================================================================
-type TextKey = "title" | "role" | "level" | "category" | "year" | "desc" | "link";
+type TextKey = "title" | "role" | "level" | "category" | "year" | "desc";
 
 export function ExtraScreen() {
   const { s } = useStore();
@@ -68,32 +121,18 @@ function ExtraForm() {
   const nErr = Object.keys(errs).length;
   const shown = (k: string) => (x.showErrors || x.touched[k] ? errs[k] : undefined);
   const filled = items.filter(achFilled).length;
+  const isEdit = s.review.editing === "extra";
 
   // Another area marked the section completed without answers → show the demo answers.
   useEffect(() => {
     if (x.status === "completed" && !x.items.some(achFilled)) update((d) => { d.extra.items = structuredClone(DEMO_ACH); d.extra.open = []; });
   }, [x.status, x.items, update]);
-  // Autosave (G7).
-  useEffect(() => {
-    if (!x.saving) return;
-    const t = setTimeout(() => update((d) => { d.extra.saving = false; d.extra.savedAt = d.now; }), 900);
-    return () => clearTimeout(t);
-  }, [x.saving, update]);
-  // Simulated proof uploads finish ~2 s after they start (sim clock).
-  const dueUpload = items.some((a) => a.proof?.status === "uploading" && s.now >= (a.proof.at ?? 0) + 2000);
-  useEffect(() => {
-    if (!dueUpload) return;
-    update((d) => {
-      d.extra.items.forEach((a) => { if (a.proof?.status === "uploading" && d.now >= (a.proof.at ?? 0) + 2000) a.proof.status = "done"; });
-      d.extra.savedAt = d.now;
-    });
-  }, [dueUpload, update]);
 
   const edit = (fn: (d: State) => void) =>
-    update((d) => { fn(d); d.extra.saving = true; if (d.extra.status === "not_started") d.extra.status = "in_progress"; });
+    update((d) => { fn(d); d.extra.savedAt = d.now; if (d.extra.status === "not_started") d.extra.status = "in_progress"; });
   const setF = (id: string, f: TextKey, v: string) => edit((d) => { const a = d.extra.items.find((y) => y.id === id); if (a) a[f] = v; });
   const touch = (k: string) => { if (!x.touched[k]) update((d) => { d.extra.touched[k] = true; }); };
-  const setProof = (id: string, p: Proof | null) => edit((d) => { const a = d.extra.items.find((y) => y.id === id); if (a) a.proof = p ? { ...p, at: p.status === "uploading" ? d.now : undefined } : null; });
+  const setProof = (id: string, p: Proof | null) => edit((d) => { const a = d.extra.items.find((y) => y.id === id); if (a) a.proof = p; });
 
   const add = () => {
     const id = "a" + (Math.max(0, ...items.map((a) => Number(a.id.slice(1)) || 0)) + 1);
@@ -119,41 +158,43 @@ function ExtraForm() {
     update((d) => { d.extra.open = d.extra.open.filter((o) => o !== a.id); });
   };
 
+  /** Shows every error + the summary; returns true when the section is valid. */
+  const check = () => {
+    if (!nErr) return true;
+    update((d) => {
+      d.extra.showErrors = true;
+      d.extra.open = Array.from(new Set([...d.extra.open, ...d.extra.items.filter((a) => achHasError(errs, a.id)).map((a) => a.id)]));
+      toast(d, `Fix ${nErr} ${nErr === 1 ? "answer" : "answers"} to continue`, "err");
+    });
+    setTimeout(() => focusId("x-errsum"), 60);
+    return false;
+  };
   const next: SectionId | "review" = s.video.status === "completed" ? "review" : "video";
-  const saveContinue = () => {
-    if (nErr) {
-      update((d) => {
-        d.extra.showErrors = true;
-        d.extra.open = Array.from(new Set([...d.extra.open, ...d.extra.items.filter((a) => achHasError(errs, a.id)).map((a) => a.id)]));
-        toast(d, `Fix ${nErr} ${nErr === 1 ? "answer" : "answers"} to continue`, "err");
-      });
-      setTimeout(() => focusId("x-errsum"), 60);
-      return;
-    }
+  const cont = () => {
+    if (!check()) return;
     update((d) => {
       d.extra.status = "completed";
       d.extra.showErrors = false;
       d.extra.open = [];
-      d.extra.saving = false;
       d.extra.savedAt = d.now;
       d.ui.section = next;
-      toast(d, next === "review" ? "Extracurriculars saved" : "Extracurriculars saved. Next: your video essay");
     });
     scrollTop();
   };
 
   const a1Empty = !achFilled(items[0]) && nErr > 0;
   const confirmA = items.find((a) => a.id === x.confirmRemove);
-  const status = x.status === "completed" ? "Completed" : x.status === "in_progress" ? "In progress" : "Not started";
+  const status = isEdit ? "Editing" : x.status === "completed" ? "Completed" : x.status === "in_progress" ? "In progress" : "Not started";
 
   return (
     <>
       <Intro
         title="Extracurriculars"
-        sub="Tell us about things you've done outside class. Anything counts: school clubs, sports, arts, a side project, volunteering, a family business. Add up to 5; at least 1 is needed."
+        sub="Tell us about things you've done outside class. Anything counts: school clubs, sports, arts, a side project, volunteering, a family business. At least 1 is needed."
         status={status}
-        tone={x.status === "completed" ? "green" : x.status === "in_progress" ? "blue" : "gray"}
+        tone={isEdit ? "blue" : x.status === "completed" ? "green" : x.status === "in_progress" ? "blue" : "gray"}
       />
+      {isEdit && <EditingNotice section="extra" />}
 
       {x.showErrors && nErr > 0 && (
         <div id="x-errsum" className="x-errsum" role="alert" tabIndex={-1}>
@@ -164,11 +205,7 @@ function ExtraForm() {
               {Object.entries(errs).map(([k, m]) => {
                 const [id] = k.split(".");
                 const n = items.findIndex((a) => a.id === id) + 1;
-                return (
-                  <li key={k}>
-                    <button className="x-link" onClick={() => focusId(`x-${k.replace(".", "-")}`)}>Achievement {n}: {m}</button>
-                  </li>
-                );
+                return <li key={k}><button className="x-link" onClick={() => focusId(`x-${k.replace(".", "-")}`)}>Achievement {n}: {m}</button></li>;
               })}
             </ul>
           </div>
@@ -195,14 +232,10 @@ function ExtraForm() {
         );
       })}
 
-      {items.length < MAX_ACH ? (
-        <button className="x-add" onClick={add}>
-          <span className="x-add-ic"><Plus size={18} weight="bold" /></span>
-          <span><b>Add another achievement</b><span>{MAX_ACH - items.length} of {MAX_ACH} left · optional</span></span>
-        </button>
-      ) : (
-        <p className="x-max"><Info size={16} /> You&apos;ve added the maximum of 5. Pick your strongest ones.</p>
-      )}
+      <button className="x-add" onClick={add}>
+        <span className="x-add-ic"><Plus size={18} weight="bold" /></span>
+        <span><b>Add another achievement</b><span>Optional</span></span>
+      </button>
 
       {confirmA && (
         <Dialog
@@ -214,23 +247,23 @@ function ExtraForm() {
           </>}
         >
           <p className="muted" style={{ fontSize: 14 }}>
-            “{confirmA.title || "Untitled achievement"}”{confirmA.proof ? " and its proof file" : ""} will be removed from your application. You can add it again later.
+            “{confirmA.title || "Untitled achievement"}”{confirmA.proof ? " and its file" : ""} will be removed from your application.
           </p>
         </Dialog>
       )}
 
-      <CtaBar
-        title="Section 2 of 3 · Extracurriculars"
-        sub={`${items.some((a) => a.proof?.status === "uploading") ? "Uploading proof…" : x.saving ? "Saving…" : x.savedAt ? `All changes saved · ${fmt.time(x.savedAt)} IST` : "Your answers save automatically as you go"} · ${filled} of ${MAX_ACH} achievements added`}
-      >
-        <Btn onClick={saveContinue}>Save &amp; continue <ArrowRight size={16} /></Btn>
-      </CtaBar>
+      {isEdit ? (
+        <EditSaveBar section="extra" validate={check} />
+      ) : (
+        <CtaBar title="Section 2 of 3 · Extracurriculars" sub={`${filled} ${filled === 1 ? "achievement" : "achievements"} added · your answers save automatically`}>
+          <Btn onClick={cont}>Continue <ArrowRight size={16} /></Btn>
+        </CtaBar>
+      )}
     </>
   );
 }
 
-function XField({ id, label, req, opt, err, max, value, children }: { id: string; label: string; req?: boolean; opt?: boolean; err?: string; max?: number; value?: string; children: React.ReactNode }) {
-  const n = value?.length ?? 0;
+function XField({ id, label, req, opt, err, children }: { id: string; label: string; req?: boolean; opt?: boolean; err?: string; children: React.ReactNode }) {
   return (
     <div className={`field${err ? " err" : ""}`}>
       <div className="x-lab">
@@ -239,7 +272,6 @@ function XField({ id, label, req, opt, err, max, value, children }: { id: string
           {req && <span className="x-req" aria-hidden> *</span>}
           {opt && <span className="x-opt"> (optional)</span>}
         </label>
-        {max != null && <span className={`x-count${n >= max * 0.9 ? " warn" : ""}`} aria-live="polite">{n}/{max}</span>}
       </div>
       {children}
       {err && <span className="help x-err" id={`${id}-err`}><WarningCircle size={14} weight="fill" /> {err}</span>}
@@ -253,17 +285,16 @@ function AchievementForm(p: {
   setProof: (id: string, pr: Proof | null) => void; onRemove: () => void; onDone: () => void;
 }) {
   const { a, n, req } = p;
-  // Achievements 2–5 are all-or-nothing: once started, Title/Role/Level are required (67a).
   const must = req || achFilled(a);
   const id = (f: string) => `x-${a.id}-${f}`;
   const e = (f: string) => p.err(`${a.id}.${f}`);
   const aria = (f: string) => ({ id: id(f), "aria-invalid": !!e(f) || undefined, "aria-describedby": e(f) ? `${id(f)}-err` : undefined, onBlur: () => p.touch(`${a.id}.${f}`) });
   return (
-    <section className="card x-ach" aria-labelledby={`${id("h")}`}>
+    <section className="card x-ach" aria-labelledby={id("h")}>
       <div className="row between" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
         <div>
           <h3 id={id("h")}>Achievement {n}{!req && <span className="x-opt"> · optional</span>}</h3>
-          {req && <p className="sub">Required — your strongest achievement goes here.</p>}
+          {req && <p className="sub">Required. Your strongest achievement goes here.</p>}
         </div>
         {p.canRemove && <Btn kind="ghost" sm onClick={p.onRemove} aria-label={`Remove achievement ${n}`}><Trash size={15} /> Remove</Btn>}
       </div>
@@ -272,20 +303,19 @@ function AchievementForm(p: {
         <div className="x-partial" role="alert">
           <WarningCircle size={18} weight="fill" />
           <span>Finish this achievement or remove it.</span>
-          <button className="x-link" onClick={p.onRemove}>Remove</button>
         </div>
       )}
 
       <div className="grid3 x-grid3">
-        <XField id={id("title")} label="Title" req={must} err={e("title")} max={LIMITS.title} value={a.title}>
-          <input {...aria("title")} value={a.title} maxLength={LIMITS.title} placeholder="e.g. Captain, school debate team" onChange={(ev) => p.setF(a.id, "title", ev.target.value)} />
+        <XField id={id("title")} label="Title" req={must} err={e("title")}>
+          <input {...aria("title")} value={a.title} maxLength={LIMITS.title} placeholder="e.g. School debate team" onChange={(ev) => p.setF(a.id, "title", ev.target.value)} />
         </XField>
-        <XField id={id("role")} label="Role" req={must} err={e("role")} max={LIMITS.role} value={a.role}>
+        <XField id={id("role")} label="Role" req={must} err={e("role")}>
           <input {...aria("role")} value={a.role} maxLength={LIMITS.role} placeholder="e.g. Captain, Founder, Member" onChange={(ev) => p.setF(a.id, "role", ev.target.value)} />
         </XField>
         <XField id={id("level")} label="Level" req={must} err={e("level")}>
           <select {...aria("level")} value={a.level} onChange={(ev) => p.setF(a.id, "level", ev.target.value)}>
-            <option value="">Select an option</option>
+            <option value="">Select a level</option>
             {LEVELS.map((l) => <option key={l}>{l}</option>)}
           </select>
         </XField>
@@ -293,7 +323,7 @@ function AchievementForm(p: {
       <div className="grid2 x-grid2">
         <XField id={id("category")} label="Category" opt>
           <select id={id("category")} value={a.category} onChange={(ev) => p.setF(a.id, "category", ev.target.value)}>
-            <option value="">Select an option</option>
+            <option value="">Select a category</option>
             {CATEGORIES.map((l) => <option key={l}>{l}</option>)}
           </select>
         </XField>
@@ -304,17 +334,11 @@ function AchievementForm(p: {
           </select>
         </XField>
       </div>
-      <XField id={id("desc")} label="What did you do?" opt max={LIMITS.desc} value={a.desc}>
+      <XField id={id("desc")} label="What did you do?" opt>
         <textarea id={id("desc")} rows={3} value={a.desc} maxLength={LIMITS.desc} placeholder="What was your part, and what changed because of it? A sentence or two is enough." onChange={(ev) => p.setF(a.id, "desc", ev.target.value)} />
       </XField>
 
-      <ProofField a={a} err={e("proof")} setProof={(pr) => p.setProof(a.id, pr)} />
-      <XField id={id("link")} label="Or paste a link" opt err={e("link")}>
-        <div className="x-inp-ic">
-          <LinkSimple size={16} />
-          <input {...aria("link")} value={a.link} inputMode="url" placeholder="https://" onChange={(ev) => p.setF(a.id, "link", ev.target.value)} />
-        </div>
-      </XField>
+      <ProofField a={a} setProof={(pr) => p.setProof(a.id, pr)} />
 
       {p.canCollapse && (
         <div className="row" style={{ justifyContent: "flex-end" }}>
@@ -325,76 +349,30 @@ function AchievementForm(p: {
   );
 }
 
-function ProofField({ a, err, setProof }: { a: Achievement; err?: string; setProof: (p: Proof | null) => void }) {
-  const { s, update } = useStore();
+/** v2: plain upload field — a button, then the uploaded file as a chip with remove. */
+function ProofField({ a, setProof }: { a: Achievement; setProof: (p: Proof | null) => void }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [drag, setDrag] = React.useState(false);
   const id = `x-${a.id}-proof`;
-  const pick = (f: File | undefined) => {
-    if (!f) return;
-    const size = Math.max(1, Math.round(f.size / 1024));
-    const okType = /\.(pdf|jpe?g|png)$/i.test(f.name);
-    if (!okType) setProof({ name: f.name, sizeKb: size, status: "error", error: "Upload a PDF, JPG or PNG file." });
-    else if (size > MAX_FILE_KB) setProof({ name: f.name, sizeKb: size, status: "error", error: `This file is ${kb(size)}. Upload a file up to 5 MB.` });
-    else setProof({ name: f.name, sizeKb: size, status: "uploading" });
-  };
-  const input = <input ref={ref} type="file" hidden accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />;
   const pr = a.proof;
-  const pct = pr?.status === "uploading" ? Math.max(5, Math.min(95, Math.round(((s.now - (pr.at ?? s.now)) / 2000) * 100))) : 0;
   return (
-    <div className={`field${err ? " err" : ""}`}>
-      <div className="x-lab"><label htmlFor={id}>Proof<span className="x-opt"> (optional)</span></label></div>
-      <span className="x-hint">Certificate, photo or link. Optional, but it helps.</span>
-      {input}
+    <div className="field">
+      <div className="x-lab"><label htmlFor={id}>Certificate or proof<span className="x-opt"> (optional)</span></label></div>
+      <input ref={ref} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setProof({ name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) }); e.target.value = ""; }} />
       {!pr ? (
-        <button
-          id={id} type="button" className={`x-drop${drag ? " over" : ""}`} aria-label={`Upload proof for ${a.title || "this achievement"}`}
-          onClick={() => ref.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
-        >
-          <span className="x-drop-ic"><UploadSimple size={24} /></span>
-          <b>Drop your file here</b>
-          <span className="muted small">or attach it from your device</span>
-          <span className="btn secondary sm x-browse">Browse files</span>
-          <span className="muted small">PDF, JPG or PNG · up to 5 MB</span>
-        </button>
+        <div><Btn id={id} kind="secondary" sm type="button" onClick={() => ref.current?.click()}><UploadSimple size={15} /> Upload file</Btn></div>
       ) : (
-        <div id={id} tabIndex={-1} className={`x-file ${pr.status}`}>
-          <span className="x-file-ic">{pr.status === "error" ? <WarningCircle size={20} weight="fill" /> : pr.status === "done" ? <CheckCircle size={20} weight="fill" /> : <CircleNotch size={20} className="x-spin" />}</span>
-          <div className="x-file-txt">
-            <b>{pr.name}</b>
-            {pr.status === "uploading" && (
-              <>
-                <div className="meter x-meter" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress"><i style={{ width: `${pct}%` }} /></div>
-                <span>Uploading… {pct}% · {kb(pr.sizeKb)}</span>
-              </>
-            )}
-            {pr.status === "done" && <span>{kb(pr.sizeKb)} · Uploaded</span>}
-            {pr.status === "error" && <span className="x-file-err">{pr.error}</span>}
-          </div>
-          <div className="x-file-act">
-            {pr.status === "done" && (
-              <>
-                <Btn kind="ghost" sm onClick={() => update((d) => modal(d, pr.name, `${kb(pr.sizeKb)} · uploaded proof`, "In the live portal this opens a preview of the file in a new tab."))}><Eye size={15} /> View</Btn>
-                <Btn kind="ghost" sm onClick={() => ref.current?.click()}><ArrowCounterClockwise size={15} /> Replace</Btn>
-              </>
-            )}
-            {pr.status === "error" && <Btn kind="secondary" sm onClick={() => ref.current?.click()}>Choose another file</Btn>}
-            <button className="x-icon-btn" aria-label={pr.status === "uploading" ? "Cancel upload" : `Remove ${pr.name}`} title={pr.status === "uploading" ? "Cancel upload" : "Remove file"} onClick={() => setProof(null)}>
-              {pr.status === "uploading" ? <X size={16} /> : <Trash size={16} />}
-            </button>
-          </div>
-        </div>
+        <span className="x-chip" id={id}>
+          <FileText size={16} />
+          <b>{pr.name}</b>
+          <span className="muted">{kb(pr.sizeKb)}</span>
+          <button aria-label={`Remove ${pr.name}`} title="Remove file" onClick={() => setProof(null)}><X size={14} /></button>
+        </span>
       )}
-      {err && <span className="help x-err"><WarningCircle size={14} weight="fill" /> {err}</span>}
     </div>
   );
 }
 
-const achMeta = (a: Achievement) =>
-  [a.role, a.level, a.year, a.proof?.status === "done" ? "1 file" : null, a.link ? "1 link" : null].filter(Boolean).join(" · ");
+const achMeta = (a: Achievement) => [a.role, a.level, a.year, a.proof ? "1 file" : null].filter(Boolean).join(" · ");
 
 function AchievementRow({ a, n, canRemove, onEdit, onRemove }: { a: Achievement; n: number; canRemove: boolean; onEdit: () => void; onRemove: () => void }) {
   return (
@@ -406,29 +384,24 @@ function AchievementRow({ a, n, canRemove, onEdit, onRemove }: { a: Achievement;
         <span>{achMeta(a)}</span>
       </div>
       <div className="x-row-act">
-        <Btn kind="secondary" sm onClick={onEdit}><PencilSimple size={15} /> Edit</Btn>
+        <Btn kind="secondary" sm onClick={onEdit} aria-label={`Edit achievement ${n}`}><PencilSimple size={15} /> Edit</Btn>
         {canRemove && <button className="x-icon-btn" aria-label={`Remove achievement ${n}`} title="Remove" onClick={onRemove}><Trash size={16} /></button>}
       </div>
     </section>
   );
 }
 
-/** Shared read-only banner (same copy and placement as Academic details' read-only view). */
 function SubmittedBanner() {
   const { s } = useStore();
   const at = s.app.submittedAt;
-  return (
-    <Notice tone="blue" title={at ? `Submitted on ${fmt.dt(at)} IST · view only` : "Submitted · view only"}>
-      {SUBMITTED_MSG} Need to correct something? Talk to your admissions counsellor.
-    </Notice>
-  );
+  return <Notice tone="blue" title={at ? `Submitted on ${fmt.dt(at)} IST` : "Submitted"}>This is view only. Need to correct something? Talk to your admissions counsellor.</Notice>;
 }
 
 function BackToSummary() {
   const { s, update } = useStore();
   return (
     <CtaBar title="View only" sub={s.app.submittedAt ? `Submitted ${fmt.dt(s.app.submittedAt)} IST` : "Submitted"}>
-      <Btn kind="secondary" onClick={() => { update((d) => { d.ui.section = "review"; }); scrollTop(); }}>Back to summary</Btn>
+      <Btn kind="secondary" onClick={() => { update((d) => { d.ui.section = "review"; }); scrollTop(); }}>Back to your application</Btn>
     </CtaBar>
   );
 }
@@ -450,15 +423,14 @@ function ExtraReadOnly() {
             <dt>Category</dt><dd>{a.category || np}</dd>
             <dt>Year</dt><dd>{a.year || np}</dd>
             <dt>What did you do?</dt><dd>{a.desc || np}</dd>
-            <dt>Proof</dt>
+            <dt>Certificate or proof</dt>
             <dd>
-              {a.proof?.status === "done" ? (
+              {a.proof ? (
                 <span className="x-dl-file"><FileText size={16} /> {a.proof.name} <span className="muted">· {kb(a.proof.sizeKb)}</span>
                   <button className="x-link" onClick={() => update((d) => modal(d, a.proof!.name, "In the live portal this opens a preview of the file in a new tab."))}>View</button>
                 </span>
               ) : <span className="x-np">Not uploaded</span>}
             </dd>
-            <dt>Link</dt><dd>{a.link ? <a href={a.link} target="_blank" rel="noreferrer">{a.link}</a> : np}</dd>
           </dl>
         </Card>
       ))}
@@ -468,346 +440,126 @@ function ExtraReadOnly() {
 }
 
 // ===========================================================================
-// Video essay (70–72)
+// Video essay (70–72) — question + tips from PROGRAM, recording inside VideoAsk.
 // ===========================================================================
 export function VideoScreen() {
   const { s } = useStore();
-  if (s.app.submitted || s.video.status === "completed") return <VideoDone readOnly={s.app.submitted} />;
-  return <VideoStart />;
+  if (s.app.submitted) return <VideoDone readOnly />;
+  if (s.video.status === "completed" && s.review.editing !== "video" && s.video.phase === "idle") return <VideoDone readOnly={false} />;
+  return <VideoRecord />;
 }
 
-const TIPS: [React.ReactNode, string][] = [
-  [<Smiley key="a" size={18} />, "Be yourself; we're not judging your accent or camera quality."],
-  [<Lightbulb key="b" size={18} />, "Talk about a moment that sparked your interest in business."],
-  [<GraduationCap key="c" size={18} />, "Mention what you hope to do at SSB."],
-  [<Sun key="d" size={18} />, "Find a quiet, well-lit spot; face a window."],
-  [<Notebook key="e" size={18} />, "Jot 3 points on paper, but don't read a script."],
-];
+function QuestionCard() {
+  return (
+    <section className="card x-prompt">
+      <span className="eyebrow">Your question</span>
+      <h2 className="x-q">{PROGRAM.video.question}</h2>
+      <ul className="x-tiplist">
+        {PROGRAM.video.tips.map((t) => <li key={t}><Lightbulb size={16} /> {t}</li>)}
+      </ul>
+    </section>
+  );
+}
 
-function VideoStart() {
+function VideoRecord() {
   const { s, update } = useStore();
   const v = s.video;
-  const openRecorder = () =>
+  const isEdit = s.review.editing === "video";
+  const elapsed = v.recStart ? Math.max(0, Math.floor((s.now - v.recStart) / 1000)) : 0;
+  const upMs = v.uploadAt ? Math.max(0, s.now - v.uploadAt) : 0;
+
+  // VideoAsk auto-stops at its time limit.
+  useEffect(() => {
+    if (v.phase === "recording" && elapsed >= VIDEO_MAX_SEC) update((d) => { d.video.phase = "preview"; d.video.takeSec = VIDEO_MAX_SEC; d.video.recStart = null; });
+  }, [v.phase, elapsed, update]);
+  // VideoAsk finished uploading → section done → move on to Review automatically.
+  useEffect(() => {
+    if (v.phase !== "uploading" || upMs < UPLOAD_MS) return;
     update((d) => {
-      d.video.recorder = true;
-      d.video.phase = d.video.check === "blocked" ? "blocked" : "intro";
-      d.video.closeAsk = false;
-      if (d.video.status === "not_started") d.video.status = "in_progress";
+      const wasEdit = d.review.editing === "video";
+      d.video.status = "completed";
+      d.video.phase = "idle";
+      d.video.submittedAt = d.now;
+      d.video.durationSec = d.video.takeSec;
+      d.video.takeSec = null;
+      d.video.uploadAt = null;
+      if (wasEdit) backToReview(d, true);
+      else { d.ui.section = "review"; toast(d, "Video submitted. Review your application, then submit."); }
     });
+    scrollTop();
+  }, [v.phase, upMs, update]);
+
+  const record = () => update((d) => { d.video.phase = "recording"; d.video.recStart = d.now; d.video.takeSec = null; if (d.video.status === "not_started") d.video.status = "in_progress"; });
+  const stop = () => update((d) => { d.video.phase = "preview"; d.video.takeSec = Math.max(1, elapsed); d.video.recStart = null; });
+  const send = () => update((d) => { d.video.phase = "uploading"; d.video.uploadAt = d.now; });
+  const again = () => update((d) => { d.video.phase = "idle"; d.video.takeSec = null; d.video.recStart = null; });
+  const busy = v.phase === "uploading";
+
   return (
     <>
       <Intro
         title="Video essay"
-        sub="Answer one question on camera. It helps us get to know you beyond your marks."
-        status={v.lost ? "Action needed" : v.status === "in_progress" ? "In progress" : "Not started"}
-        tone={v.lost ? "amber" : v.status === "in_progress" ? "blue" : "gray"}
+        sub="Answer one question on video. It helps us get to know you beyond your marks."
+        status={isEdit ? "Editing" : v.status === "in_progress" ? "In progress" : "Not started"}
+        tone={isEdit || v.status === "in_progress" ? "blue" : "gray"}
       />
-      {v.lost && (
-        <Notice tone="amber" title="We couldn't find your video">
-          Your earlier upload didn&apos;t reach us, so the video essay isn&apos;t finished yet. Please record your answer again — it only takes a couple of minutes.
-        </Notice>
+      {isEdit && <Notice tone="blue" title="Record your answer again">Your new video replaces the one you submitted earlier. Cancel to keep the old one.</Notice>}
+      <QuestionCard />
+
+      <section className="card x-vask" aria-label="VideoAsk recorder">
+        <div className="x-vask-head">
+          <span className="x-vask-logo"><VideoCamera size={16} weight="fill" /> VideoAsk</span>
+          <span className="muted small">Embedded recorder · provided by VideoAsk</span>
+        </div>
+        <div className="x-vask-frame">
+          {v.phase === "idle" && (
+            <div className="x-vask-center">
+              <span className="x-vask-ic"><VideoCamera size={30} /></span>
+              <p>{PROGRAM.video.question}</p>
+              <Btn onClick={record}><Record size={16} weight="fill" /> Record on VideoAsk</Btn>
+              <small>VideoAsk will ask for camera and microphone access</small>
+            </div>
+          )}
+          {v.phase === "recording" && (
+            <div className="x-vask-cam" style={{ backgroundImage: `url(${CAM})` }}>
+              <span className="x-rec"><i /> REC {mmss(elapsed)} / {mmss(VIDEO_MAX_SEC)}</span>
+              <Btn kind="danger" className="x-vask-btn" onClick={stop}><Stop size={16} weight="fill" /> Stop</Btn>
+            </div>
+          )}
+          {v.phase === "preview" && (
+            <div className="x-vask-cam" style={{ backgroundImage: `url(${CAM})` }}>
+              <span className="x-va-play" aria-hidden><Play size={24} weight="fill" /></span>
+              <span className="x-va-dur">{mmss(v.takeSec ?? 0)}</span>
+              <div className="x-vask-acts">
+                <Btn kind="light" onClick={again}><ArrowCounterClockwise size={16} /> Record again</Btn>
+                <Btn onClick={send}><CheckCircle size={16} /> Submit</Btn>
+              </div>
+            </div>
+          )}
+          {v.phase === "uploading" && (
+            <div className="x-vask-center">
+              <CircleNotch size={30} className="x-spin" />
+              <p>Sending your video…</p>
+              <small>You&apos;ll move on to Review and submit automatically</small>
+            </div>
+          )}
+        </div>
+        <p className="muted small">Prototype: the recorder above stands in for VideoAsk&apos;s own interface, which we can&apos;t restyle.</p>
+      </section>
+
+      {isEdit ? (
+        <CtaBar title="Editing · Video essay" sub="Submit a new take on VideoAsk to save it">
+          <Btn kind="secondary" disabled={busy} onClick={() => { update((d) => { d.video.phase = "idle"; d.video.recStart = null; d.video.takeSec = null; backToReview(d, false); }); scrollTop(); }}>Cancel</Btn>
+        </CtaBar>
+      ) : (
+        <CtaBar title="Section 3 of 3 · Video essay" sub={busy ? "Sending to VideoAsk…" : "Submit your take on VideoAsk to move on to Review"} />
       )}
-      {/* Blocked camera/mic is the thing to fix first, so it goes to the top (70a). */}
-      {v.check === "blocked" && <CamCheck />}
-
-      <section className="card x-prompt">
-        <span className="eyebrow">Your question</span>
-        <h2 className="x-q">{VIDEO_PROMPT}</h2>
-        <ul className="x-facts">
-          <li><Timer size={18} /> Up to 2 minutes</li>
-          <li><VideoCamera size={18} /> Camera + mic needed</li>
-          <li><ArrowCounterClockwise size={18} /> <span><b>You can re-record until you submit.</b> Once you submit, it&apos;s final.</span></li>
-        </ul>
-        <p className="x-privacy"><LockSimple size={15} /> Only the SSB admissions team will see your video.</p>
-      </section>
-
-      <section className="card">
-        <details className="x-tips" open>
-          <summary><h3>Tips for a great answer <CaretDown size={16} className="x-caret" aria-hidden /></h3><span className="muted small">1–2 minutes is perfect</span></summary>
-          <ul>
-            {TIPS.map(([ic, t]) => <li key={t}><span className="x-tip-ic">{ic}</span>{t}</li>)}
-          </ul>
-        </details>
-      </section>
-
-      {v.check !== "blocked" && <CamCheck />}
-
-      <CtaBar title="Section 3 of 3 · Video essay" sub={v.check === "blocked" ? "Allow camera and microphone access, then record" : "Up to 2 minutes · re-record until you submit"}>
-        <Btn onClick={openRecorder}><VideoCamera size={16} /> Record your answer</Btn>
-      </CtaBar>
-      {v.recorder && <Recorder />}
     </>
   );
 }
 
-function CamCheck() {
+function VideoPlayer({ sec }: { sec: number }) {
   const { s, update } = useStore();
-  const c = s.video.check;
-  if (c === "blocked")
-    return (
-      <section className="card x-blocked" role="alert">
-        <div className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
-          <span className="x-blk-ic"><WarningCircle size={22} weight="fill" /></span>
-          <div>
-            <h3>We can&apos;t access your camera or microphone</h3>
-            <p className="sub">Your browser blocked them for this site. To allow access:</p>
-          </div>
-        </div>
-        <ol className="steps x-steps">
-          <li><b>1.</b> Click the camera icon (or the lock) in your browser&apos;s address bar.</li>
-          <li><b>2.</b> Set Camera and Microphone to <b>Allow</b>.</li>
-          <li><b>3.</b> Come back here and click <b>Try again</b>.</li>
-        </ol>
-        <div className="row">
-          <Btn onClick={() => update((d) => { d.video.check = "ok"; toast(d, "Camera and microphone connected"); })}><ArrowCounterClockwise size={16} /> Try again</Btn>
-          <Btn kind="secondary" onClick={() => update((d) => modal(d, "Continue on your phone", `We've sent a link to ${d.student.phone} on WhatsApp.`, "Open it on your phone to record your video essay there. Your other answers are already saved."))}>Continue on your phone</Btn>
-        </div>
-      </section>
-    );
-  return (
-    <Card title="Check your camera & mic" sub="Optional — a quick check before you start." right={c === "ok" ? <Tag tone="green">Working</Tag> : undefined}>
-      {c === "ok" ? (
-        <div className="x-cam-ok">
-          <div className="x-cam-prev" style={{ backgroundImage: `url(${CAM})` }} role="img" aria-label="Camera preview" />
-          <div>
-            <p className="x-ok"><CheckCircle size={18} weight="fill" /> Camera and microphone are working.</p>
-            <div className="x-level" aria-label="Microphone level"><i /><i /><i /><i /><i /><i /><i /></div>
-            <p className="muted small">Make sure your face is well lit and centred.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="row">
-          <Btn kind="secondary" onClick={() => update((d) => { d.video.check = "ok"; })}><Microphone size={16} /> Test camera &amp; mic</Btn>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-const VA_STEPS: [string, string][] = [
-  ["Listen", "to the instructions video clearly"],
-  ["Tap “Get started”", "when you're ready to see the question"],
-  ["Read the question", "and get ready to respond"],
-  ["Press “Record”", "to begin responding"],
-  ["Wait for the red dot", "then begin speaking"],
-  ["Review your video", "select Yes to submit or No to record again. Once you submit, you can't re-record."],
-  ["Submit your video", "clicking Yes uploads and saves it automatically"],
-];
-
-function Recorder() {
-  const { s, update } = useStore();
-  const v = s.video;
-  const elapsed = v.recStart ? Math.max(0, Math.floor((s.now - v.recStart) / 1000)) : 0;
-  const upMs = v.uploadAt ? Math.max(0, s.now - v.uploadAt) : 0;
-  const uploading = v.phase === "uploading";
-
-  // Auto-stop at the time limit.
-  useEffect(() => {
-    if (v.phase === "recording" && elapsed >= VIDEO_MAX_SEC)
-      update((d) => { d.video.phase = "preview"; d.video.takeSec = VIDEO_MAX_SEC; d.video.takes += 1; d.video.recStart = null; toast(d, "Recording stopped at the 2-minute limit"); });
-  }, [v.phase, elapsed, update]);
-  // Upload → processing → submitted (or failed).
-  useEffect(() => {
-    if (v.phase !== "uploading") return;
-    if (v.failNext && upMs >= 3000) {
-      update((d) => { d.video.phase = "failed"; d.video.failNext = false; d.video.uploadAt = null; });
-    } else if (upMs >= UPLOAD_MS + PROCESS_MS) {
-      update((d) => {
-        d.video.status = "completed";
-        d.video.recorder = false;
-        d.video.phase = "intro";
-        d.video.submittedAt = d.now;
-        d.video.durationSec = d.video.takeSec;
-        d.video.takeSec = null;
-        d.video.uploadAt = null;
-        d.video.lost = false;
-        d.video.processing = false;
-        if (d.review.serverError?.section === "video") d.review.serverError = null;
-        const all = SECTIONS.every((x) => d[x.id].status === "completed");
-        toast(d, all ? "Video submitted. All 3 sections done!" : "Video submitted");
-      });
-    }
-  }, [v.phase, v.failNext, upMs, update]);
-
-  const shut = () => update((d) => { d.video.recorder = false; d.video.phase = "intro"; d.video.recStart = null; d.video.takeSec = null; d.video.closeAsk = false; });
-  const close = () => {
-    if (uploading) return;
-    if (v.phase === "recording" || v.phase === "preview" || v.phase === "failed") update((d) => { d.video.closeAsk = true; });
-    else shut();
-  };
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !v.closeAsk) close(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  });
-
-  const record = () => update((d) => { d.video.phase = "recording"; d.video.recStart = d.now; d.video.takeSec = null; });
-  const stop = () => update((d) => { d.video.phase = "preview"; d.video.takeSec = elapsed; d.video.takes += 1; d.video.recStart = null; });
-  const send = () => update((d) => { d.video.phase = "uploading"; d.video.uploadAt = d.now; });
-  const again = () => update((d) => { d.video.phase = "question"; d.video.takeSec = null; d.video.recStart = null; });
-
-  const pct = Math.min(100, Math.round((upMs / UPLOAD_MS) * 100));
-  const take = v.takeSec ?? 0;
-
-  let media: React.ReactNode;
-  if (v.phase === "intro")
-    media = (
-      <div className="x-va-steps">
-        <h4>Step-by-step recording instructions</h4>
-        <ol>
-          {VA_STEPS.map(([b, t], i) => <li key={b}><span>{i + 1}</span><p><b>{b}</b> – {t}</p></li>)}
-        </ol>
-      </div>
-    );
-  else if (v.phase === "blocked")
-    media = <div className="x-va-center"><VideoCamera size={44} /><p>Camera unavailable</p></div>;
-  else if (v.phase === "question")
-    media = <div className="x-va-center x-va-q"><span>Your question</span><p>{VIDEO_PROMPT}</p><small>Take a moment to think. Recording starts only when you press Record.</small></div>;
-  else
-    media = (
-      <div className="x-va-cam" style={{ backgroundImage: `url(${CAM})` }}>
-        {v.phase === "recording" ? (
-          <>
-            <span className="x-rec"><i /> REC {mmss(elapsed)}</span>
-            <div className="x-va-track"><i style={{ width: `${(elapsed / VIDEO_MAX_SEC) * 100}%` }} /></div>
-          </>
-        ) : (
-          <>
-            {v.phase !== "uploading" && <span className="x-va-play" aria-hidden><Play size={26} weight="fill" /></span>}
-            <span className="x-va-dur">{mmss(take)}</span>
-          </>
-        )}
-      </div>
-    );
-
-  let side: React.ReactNode;
-  switch (v.phase) {
-    case "intro":
-      side = (
-        <>
-          <h3>Ready when you are</h3>
-          <p>Find a quiet, well-lit spot. You&apos;ll see the question next — recording starts only when you press Record.</p>
-          <Btn className="x-va-cta" onClick={() => update((d) => { d.video.phase = d.video.check === "blocked" ? "blocked" : "question"; })}>Get started!</Btn>
-        </>
-      );
-      break;
-    case "blocked":
-      side = (
-        <>
-          <span className="x-va-bad"><WarningCircle size={28} weight="fill" /></span>
-          <h3>We can&apos;t access your camera or microphone</h3>
-          <ol className="x-va-ol">
-            <li>Click the camera icon in your address bar.</li>
-            <li>Set Camera and Microphone to Allow.</li>
-            <li>Click Try again.</li>
-          </ol>
-          <Btn className="x-va-cta" onClick={() => update((d) => { d.video.check = "ok"; d.video.phase = "question"; })}>Try again</Btn>
-        </>
-      );
-      break;
-    case "question":
-      side = (
-        <>
-          <span className="eyebrow">Question 1 of 1</span>
-          <h3>{VIDEO_PROMPT}</h3>
-          <p>Up to 2:00. You can record again before you submit.</p>
-          <Btn className="x-va-cta x-va-rec" onClick={record}><Record size={18} weight="fill" /> Record</Btn>
-        </>
-      );
-      break;
-    case "recording":
-      side = (
-        <>
-          <span className="x-va-timer" aria-live="off">{mmss(elapsed)} <small>/ {mmss(VIDEO_MAX_SEC)}</small></span>
-          <p>{elapsed >= VIDEO_MAX_SEC - 15 ? `Wrap up — recording stops in ${VIDEO_MAX_SEC - elapsed}s.` : "Speak naturally and look at the camera."}</p>
-          <Btn kind="danger" className="x-va-cta" disabled={elapsed < VIDEO_MIN_SEC} onClick={stop}><Stop size={18} weight="fill" /> Stop recording</Btn>
-          {elapsed < VIDEO_MIN_SEC && <span className="x-va-note">You can stop after {mmss(VIDEO_MIN_SEC)}</span>}
-          <button className="x-link" onClick={record}>Start over</button>
-        </>
-      );
-      break;
-    case "preview":
-      side = (
-        <>
-          <h3>Happy with your answer?</h3>
-          <p>Take {v.takes} · {mmss(take)}. <b>Once you submit, you can&apos;t re-record.</b></p>
-          <Btn className="x-va-cta" onClick={send}><CheckCircle size={18} /> Yes, submit video</Btn>
-          <Btn kind="secondary" className="x-va-cta" onClick={again}><ArrowCounterClockwise size={18} /> No, record again</Btn>
-        </>
-      );
-      break;
-    case "uploading":
-      side = upMs < UPLOAD_MS ? (
-        <>
-          <CircleNotch size={32} className="x-spin x-va-spin" />
-          <h3>Uploading your video… {pct}%</h3>
-          <div className="meter x-meter" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress"><i style={{ width: `${pct}%` }} /></div>
-          <p>Keep this window open.</p>
-        </>
-      ) : (
-        <>
-          <CircleNotch size={32} className="x-spin x-va-spin" />
-          <h3>Processing…</h3>
-          <p>Usually under a minute. Keep this window open.</p>
-        </>
-      );
-      break;
-    case "failed":
-      side = (
-        <>
-          <span className="x-va-bad"><WarningCircle size={28} weight="fill" /></span>
-          <h3>Your video didn&apos;t upload</h3>
-          <p>Your connection may have dropped. Your answer wasn&apos;t submitted, so you can try again or record again.</p>
-          <Btn className="x-va-cta" onClick={send}><ArrowCounterClockwise size={18} /> Try again</Btn>
-          <Btn kind="secondary" className="x-va-cta" onClick={again}>Record again</Btn>
-        </>
-      );
-      break;
-  }
-
-  return (
-    <div className="x-va-scrim">
-      <div className="x-va" role="dialog" aria-modal aria-labelledby="x-va-t">
-        <header className="x-va-head">
-          <div>
-            <b id="x-va-t">Video essay · {({ intro: "Get ready", blocked: "Camera needed", question: "Your question", recording: "Recording", preview: "Review your take", uploading: "Uploading", failed: "Upload failed" } as const)[v.phase]}</b>
-            <span>{VIDEO_PROMPT}</span>
-          </div>
-          <button className="x-va-close" aria-label="Close recorder" disabled={uploading} title={uploading ? "Wait for the upload to finish" : "Close"} onClick={close}><X size={20} /></button>
-        </header>
-        <div className="x-va-body">
-          <div className="x-va-media">
-            <div className="x-va-brand">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/ssb-mark.svg" width={22} height={30} alt="" />
-              <div><b>SCALER</b><span>School of Business</span></div>
-            </div>
-            {media}
-          </div>
-          <div className="x-va-side" aria-live="polite">{side}</div>
-        </div>
-        <div className="x-va-foot"><SpeakerHigh size={14} /> Powered by VideoAsk · Scaler School of Business</div>
-      </div>
-      {v.closeAsk && (
-        <Dialog
-          title="Leave the recorder?"
-          onClose={() => update((d) => { d.video.closeAsk = false; })}
-          actions={<>
-            <Btn kind="secondary" onClick={() => update((d) => { d.video.closeAsk = false; })}>Keep recording</Btn>
-            <Btn kind="danger" onClick={shut}>Leave</Btn>
-          </>}
-        >
-          <p className="muted" style={{ fontSize: 14 }}>Your recording hasn&apos;t been submitted and will be lost.</p>
-        </Dialog>
-      )}
-    </div>
-  );
-}
-
-function VideoPlayer({ sec, processing }: { sec: number; processing?: boolean }) {
-  const { s, update } = useStore();
-  if (processing)
-    return <div className="x-player proc"><CircleNotch size={28} className="x-spin" /><span>Processing your video…</span></div>;
   const playing = s.video.playing;
   return (
     <button className="x-player" style={{ backgroundImage: `url(${CAM})` }} aria-label={playing ? "Pause video" : "Play your video essay"} onClick={() => update((d) => { d.video.playing = !d.video.playing; })}>
@@ -823,28 +575,23 @@ function VideoDone({ readOnly }: { readOnly: boolean }) {
   const v = s.video;
   const dur = v.durationSec ?? 108;
   const at = v.submittedAt ?? s.app.submittedAt ?? s.now;
-  const allDone = SECTIONS.every((x) => s[x.id].status === "completed");
   return (
     <>
       <Intro title="Video essay" sub={readOnly ? "Your recorded answer, submitted with your application." : "Your answer is in. It's saved with your application."} status={readOnly ? "Submitted" : "Completed"} tone="green" />
       {readOnly && <SubmittedBanner />}
       <section className="card x-prompt">
-        <div className="row between" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
-          <span className="eyebrow">Your question</span>
-          {v.processing ? <Tag tone="blue">Processing</Tag> : <Tag tone="green">Submitted</Tag>}
-        </div>
-        <h2 className="x-q">{VIDEO_PROMPT}</h2>
-        <VideoPlayer sec={dur} processing={v.processing} />
-        <p className="muted small">{mmss(dur)} · Submitted {fmt.date(at)} · {fmt.time(at)} IST</p>
-        {v.processing && !readOnly && (
-          <p className="muted small">We&apos;re still processing your video. Usually a few minutes. You don&apos;t need to wait: this section already counts as done.</p>
-        )}
-        <div className="hint"><LockSimple size={16} /> Video essays can&apos;t be re-recorded after submission.</div>
+        <span className="eyebrow">Your question</span>
+        <h2 className="x-q">{PROGRAM.video.question}</h2>
+        <VideoPlayer sec={dur} />
+        <p className="muted small">
+          Submitted {fmt.date(at)} · {fmt.time(at)} IST
+          {!readOnly && <><br />Want to record again? Use Edit on Review and submit.</>}
+        </p>
       </section>
       {readOnly ? (
         <BackToSummary />
       ) : (
-        <CtaBar title={allDone ? "All 3 sections done" : "Video essay submitted"} sub={allDone ? "Review your answers, then submit your application" : "Finish the remaining sections, then review"}>
+        <CtaBar title="Video essay submitted" sub="Review your answers, then submit your application">
           <Btn onClick={() => { update((d) => { d.ui.section = "review"; d.video.playing = false; }); scrollTop(); }}>Continue to review <ArrowRight size={16} /></Btn>
         </CtaBar>
       )}
@@ -853,18 +600,39 @@ function VideoDone({ readOnly }: { readOnly: boolean }) {
 }
 
 // ===========================================================================
-// Review and submit (80–83) · Submitted (90–91)
+// Review and submit (80–82) · read-only after submit (90)
 // ===========================================================================
 export function ReviewScreen() {
   const { s } = useStore();
-  return s.app.submitted ? <Submitted /> : <Review />;
+  // After submit the page always mounts ReviewScreen; "View" / sidebar links open each section read-only (91–91b).
+  if (s.app.submitted) {
+    if (s.ui.section === "academic") return <AcademicReadOnly />;
+    if (s.ui.section === "extra") return <ExtraReadOnly />;
+    if (s.ui.section === "video") return <VideoDone readOnly />;
+  }
+  return <Review />;
+}
+
+function AcademicReadOnly() {
+  const { s } = useStore();
+  return (
+    <>
+      <Intro title="Academic details" sub="Your marks and entrance scores, submitted with your application." status="Submitted" tone="green" />
+      <SubmittedBanner />
+      <Card title="Marks and scores">
+        <dl className="x-dl">
+          {academicRows(s).map(([k, val]) => <React.Fragment key={k}><dt>{k}</dt><dd>{val}</dd></React.Fragment>)}
+        </dl>
+      </Card>
+      <BackToSummary />
+    </>
+  );
 }
 
 /** Key academic answers, read from the academic area's slice. */
 function academicRows(s: State): [string, string][] {
   const a = s.academic;
   if (!a.cls?.c10?.score?.value) {
-    // Section marked completed by another area's scenario without data.
     return [["Class 10", "94.2% · CBSE · class10_marksheet.pdf"], ["Class 11", "91.6% · CBSE · class11_marksheet.pdf"], ["Class 12", "92.8% · CBSE · class12_marksheet.pdf"], ["Entrance scores", "SAT 1420"]];
   }
   const rows: [string, string][] = (["c10", "c11", "c12"] as const).map((id) => {
@@ -883,19 +651,15 @@ const SEC_IC: Record<SectionId, React.ReactNode> = {
   extra: <Trophy size={20} />,
   video: <VideoCamera size={20} />,
 };
-
-function secPill(s: State, id: SectionId): [string, "green" | "blue" | "gray" | "amber"] {
-  if (s.app.submitted) return ["Submitted", "green"];
-  if (s.review.serverError?.section === id) return ["Action needed", "amber"];
-  const st = s[id].status;
-  return st === "completed" ? ["Completed", "green"] : st === "in_progress" ? ["In progress", "blue"] : ["Not started", "gray"];
-}
-
 const ACTION: Record<SectionId, string> = { academic: "Finish Academic details", extra: "Finish Extracurriculars", video: "Record video essay" };
 
 function SectionSummaries({ busy }: { busy?: boolean }) {
   const { s, update } = useStore();
   const go = (id: SectionId) => { update((d) => { d.ui.section = id; }); scrollTop(); };
+  const editSec = (id: SectionId) => {
+    update((d) => { d.review.editing = id; d.review.saveAsk = false; d.review.snap = JSON.stringify(d[id]); d.ui.section = id; d.video.phase = "idle"; });
+    scrollTop();
+  };
   let open = true;
   return (
     <div className="x-secs">
@@ -904,12 +668,11 @@ function SectionSummaries({ busy }: { busy?: boolean }) {
         const locked = !open && !s.app.submitted;
         if (st !== "completed") open = false;
         const done = st === "completed" || s.app.submitted;
-        // Same wording as the sidebar (P17): a locked section reads "Locked" in both places.
-        const [pill, tone] = locked && !done ? ["Locked", "gray" as const] : secPill(s, x.id);
+        const [pill, tone]: [string, "green" | "blue" | "gray"] = s.app.submitted ? ["Submitted", "green"] : locked ? ["Locked", "gray"] : st === "completed" ? ["Completed", "green"] : st === "in_progress" ? ["In progress", "blue"] : ["Not started", "gray"];
         const prev = SECTIONS[SECTIONS.findIndex((y) => y.id === x.id) - 1];
-        let action: React.ReactNode = null;
-        if (s.app.submitted) action = <Btn kind="ghost" sm onClick={() => go(x.id)}><Eye size={15} /> View</Btn>;
-        else if (done && x.id !== "video") action = <Btn kind="ghost" sm disabled={busy} onClick={() => go(x.id)}><PencilSimple size={15} /> Edit</Btn>;
+        const action = s.app.submitted
+          ? <Btn kind="ghost" sm onClick={() => go(x.id)}><Eye size={15} /> View</Btn>
+          : done ? <Btn kind="secondary" sm disabled={busy} onClick={() => editSec(x.id)}><PencilSimple size={15} /> Edit</Btn> : null;
         return (
           <div key={x.id} className={`x-sec${done ? "" : " todo"}`}>
             <div className="x-sec-head">
@@ -920,7 +683,7 @@ function SectionSummaries({ busy }: { busy?: boolean }) {
             <div className="x-sec-body">
               {!done ? (
                 locked ? (
-                  <span className="muted small"><LockSimple size={14} /> Unlocks after {prev?.title}</span>
+                  <span className="muted small">Unlocks after {prev?.title}</span>
                 ) : (
                   <button className="x-link" disabled={busy} onClick={() => go(x.id)}>{ACTION[x.id]} <ArrowRight size={14} /></button>
                 )
@@ -948,26 +711,23 @@ function ExtraSummary() {
     <>
       <span className="muted small">{items.length} {items.length === 1 ? "achievement" : "achievements"}</span>
       <ul className="x-achlist">
-        {items.map((a) => (
-          <li key={a.id}><Trophy size={16} /><span><b>{a.title}</b> <span className="muted">· {achMeta(a)}</span></span></li>
-        ))}
+        {items.map((a) => <li key={a.id}><Trophy size={16} /><span><b>{a.title}</b> <span className="muted">· {achMeta(a)}</span></span></li>)}
       </ul>
     </>
   );
 }
 
 function VideoSummary() {
-  const { s } = useStore();
+  const { s, update } = useStore();
   const v = s.video;
   const dur = v.durationSec ?? 108;
   const at = v.submittedAt ?? s.app.submittedAt ?? s.now;
   return (
     <div className="x-vsum">
-      <div className="x-vthumb" style={{ backgroundImage: `url(${CAM})` }}><Play size={16} weight="fill" /></div>
+      <button className="x-vthumb" style={{ backgroundImage: `url(${CAM})` }} aria-label="Watch your video essay" onClick={() => { update((d) => { d.ui.section = "video"; d.video.playing = true; }); scrollTop(); }}><Play size={16} weight="fill" /></button>
       <div>
-        <b className="small">“{VIDEO_PROMPT}”</b>
+        <b className="small">“{PROGRAM.video.question}”</b>
         <span className="muted small">{mmss(dur)} · Recorded {fmt.date(at)} · <span className="x-nowrap">{fmt.time(at)} IST</span></span>
-        {!s.app.submitted && <span className="muted small"><LockSimple size={13} /> Final, can&apos;t be changed</span>}
       </div>
     </div>
   );
@@ -975,111 +735,76 @@ function VideoSummary() {
 
 function Review() {
   const { s, update } = useStore();
+  const router = useRouter();
   const r = s.review;
+  const sub = s.app.submitted;
   const done = SECTIONS.filter((x) => s[x.id].status === "completed").length;
   const allDone = done === SECTIONS.length;
   const left = SECTIONS.filter((x) => s[x.id].status !== "completed");
-  const wait = r.slow ? 14_000 : 3_000;
   const elapsed = r.submitAt ? s.now - r.submitAt : 0;
 
-  // Simulated server response.
+  // Simulated server: submitted → dashboard ("Application completed").
   useEffect(() => {
-    if (!r.submitting || elapsed < wait) return;
+    if (!r.submitting || elapsed < 1500) return;
     update((d) => {
       d.review.submitting = false;
       d.review.confirm = false;
-      d.review.slow = false;
       d.review.submitAt = null;
-      if (d.review.failNext) {
-        d.review.failNext = false;
-        d.review.submitError = true;
-        toast(d, "We couldn't submit your application. Your answers are saved; try again.", "err");
-        return;
-      }
       d.app.submitted = true;
       d.app.submittedAt = d.now;
+      d.ui.dashView = null;
       d.ui.section = "review";
-      d.ui.toast = null;
+      toast(d, "Application submitted");
     });
-    scrollTop();
-  }, [r.submitting, elapsed, wait, update]);
+    router.push("/dashboard");
+  }, [r.submitting, elapsed, update, router]);
 
-  const submit = () => {
-    if (!r.truth || !r.parent) {
-      update((d) => { d.review.declErr = true; toast(d, "Tick both declarations to submit", "err"); });
-      setTimeout(() => focusId(!r.truth ? "x-decl-truth" : "x-decl-parent"), 40);
-      return;
-    }
-    update((d) => { d.review.confirm = true; });
-  };
-  const confirmSubmit = () => update((d) => { d.review.submitting = true; d.review.submitAt = d.now; d.review.submitError = false; });
-  const go = (id: SectionId) => { update((d) => { d.ui.section = id; }); scrollTop(); };
-  const setDecl = (k: "truth" | "parent", v: boolean) =>
-    update((d) => {
-      d.review[k] = v;
-      if (d.review.truth && d.review.parent) { d.review.declErr = false; if (d.ui.toast?.tone === "err") d.ui.toast = null; }
-    });
+  // Back on Review (e.g. Academic details saved its own edit): clear any leftover edit state.
+  useEffect(() => {
+    if (r.editing || r.snap || r.saveAsk) update((d) => { d.review.editing = null; d.review.snap = null; d.review.saveAsk = false; });
+  }, [r.editing, r.snap, r.saveAsk, update]);
+
+  const confirmSubmit = () => update((d) => { d.review.submitting = true; d.review.submitAt = d.now; });
 
   return (
     <>
-      <Intro title="Review and submit" sub="Check each section before you submit. You can't change your answers afterwards." status={allDone ? "Ready to submit" : "In progress"} tone={allDone ? "green" : "blue"} />
+      <Intro
+        title={sub ? "Your application" : "Review and submit"}
+        sub={sub ? "Submitted · view only. You can no longer change your answers." : "Check each section. Use Edit to change anything before you submit."}
+        status={sub ? "Submitted" : allDone ? "Ready to submit" : "In progress"}
+        tone={sub || allDone ? "green" : "blue"}
+      />
 
-      {r.serverError ? (
-        <div className="x-errsum" role="alert">
-          <WarningCircle size={20} weight="fill" />
-          <div>
-            <b>Some sections aren&apos;t finished</b>
-            <p>{r.serverError.message}</p>
-            <button className="x-link" onClick={() => go(r.serverError!.section)}>Check {SECTIONS.find((x) => x.id === r.serverError!.section)?.title.toLowerCase()} <ArrowRight size={14} /></button>
-          </div>
-        </div>
-      ) : r.submitError ? (
-        <div className="x-errsum" role="alert">
-          <WarningCircle size={20} weight="fill" />
-          <div>
-            <b>We couldn&apos;t submit your application</b>
-            <p>Your answers are saved. Check your connection and try again.</p>
-            <Btn kind="secondary" sm onClick={confirmSubmit} disabled={r.submitting}>{r.submitting ? <><CircleNotch size={14} className="x-spin" /> Submitting…</> : "Try again"}</Btn>
-          </div>
-        </div>
-      ) : !allDone ? (
+      {!sub && !allDone && (
         <Notice tone="amber" title={`Finish ${left.length} ${left.length === 1 ? "section" : "sections"} to submit.`}>
           {left.map((x) => x.title).join(" and ")} {left.length === 1 ? "isn't" : "aren't"} complete yet. Your answers so far are saved.
         </Notice>
-      ) : null}
+      )}
 
       <section className="card">
-        <div>
-          <h3>Your application</h3>
-          <p className="sub">{done} of {SECTIONS.length} sections completed</p>
+        <div className="row between" style={{ alignItems: "flex-start" }}>
+          <div>
+            <h3>{sub ? "Your answers" : "Your application"}</h3>
+            <p className="sub">{sub && s.app.submittedAt ? `Submitted ${fmt.dt(s.app.submittedAt)} IST` : `${done} of ${SECTIONS.length} sections completed`}</p>
+          </div>
         </div>
         <SectionSummaries busy={r.submitting} />
       </section>
 
-      <section className="card" aria-labelledby="x-decl-h">
-        <h3 id="x-decl-h">Declaration</h3>
-        <label className="check x-check">
-          <input id="x-decl-truth" type="checkbox" checked={r.truth} disabled={r.submitting} aria-invalid={r.declErr && !r.truth} onChange={(e) => setDecl("truth", e.target.checked)} />
-          <span>I confirm the information and documents I&apos;ve shared are true and my own. I understand that false information can lead to my application or admission being cancelled.</span>
-        </label>
-        <label className="check x-check">
-          <input id="x-decl-parent" type="checkbox" checked={r.parent} disabled={r.submitting} aria-invalid={r.declErr && !r.parent} onChange={(e) => setDecl("parent", e.target.checked)} />
-          <span>My parent/guardian ({s.student.parent.name}) is aware of this application and the fees involved.</span>
-        </label>
-        {r.declErr && (!r.truth || !r.parent) && <span className="x-err" role="alert"><WarningCircle size={14} weight="fill" /> Tick both boxes to submit your application.</span>}
-        <div className="hint"><Receipt size={16} /> After you submit, you&apos;ll pay the {fmt.money(s.fee.amount)} application fee to finish.</div>
-      </section>
+      {sub ? (
+        <CtaBar title="Application submitted" sub="Our team will get back to you with next steps">
+          <Link className="btn primary x-btnlink" href="/dashboard" onClick={() => update((d) => { d.ui.dashView = null; })}>Go to dashboard <ArrowRight size={16} /></Link>
+        </CtaBar>
+      ) : (
+        <CtaBar
+          title={allDone ? "Ready to submit" : `Finish ${left.length} more ${left.length === 1 ? "section" : "sections"} to submit`}
+          sub={allDone ? "You can't change your answers after submitting" : `${done} of ${SECTIONS.length} sections done`}
+        >
+          <Btn disabled={!allDone || r.submitting} onClick={() => update((d) => { d.review.confirm = true; })}>Submit application</Btn>
+        </CtaBar>
+      )}
 
-      <CtaBar
-        title={!allDone ? `Finish ${left.length} more ${left.length === 1 ? "section" : "sections"} to submit` : r.submitError ? "Your application isn't submitted yet" : "Ready to submit"}
-        sub={!allDone ? `${done} of ${SECTIONS.length} sections done` : r.submitError ? "Your answers are saved · try again" : "You can't change your answers after submitting"}
-      >
-        <Btn disabled={!allDone || r.submitting} onClick={submit}>
-          {r.submitting ? <><CircleNotch size={16} className="x-spin" /> Submitting…</> : r.submitError ? <><ArrowCounterClockwise size={16} /> Try submitting again</> : "Submit application"}
-        </Btn>
-      </CtaBar>
-
-      {r.confirm && (
+      {r.confirm && !sub && (
         <Dialog
           title="Submit your application?"
           busy={r.submitting}
@@ -1091,71 +816,8 @@ function Review() {
             </Btn>
           </>}
         >
-          <p style={{ fontSize: 14 }}>You won&apos;t be able to change your answers after this. Next, you&apos;ll pay the {fmt.money(s.fee.amount)} application fee.</p>
-          {r.submitting && elapsed >= 10_000 && <p className="x-still" role="status"><Info size={15} /> Still submitting, don&apos;t close this page.</p>}
+          <p className="muted" style={{ fontSize: 14 }}>You won&apos;t be able to change your answers after this. You can still view your application any time.</p>
         </Dialog>
-      )}
-    </>
-  );
-}
-
-function Submitted() {
-  const { s, update } = useStore();
-  const at = s.app.submittedAt ?? s.now;
-  const paid = s.fee.status === "paid";
-  const fee = fmt.money(s.fee.amount);
-  const toDash = () => update((d) => { d.ui.dashView = null; });
-  return (
-    <>
-      <Intro title="Your application" sub="Submitted · view only. You can no longer change your answers." status="Submitted" tone="green" />
-      {paid ? (
-        <Notice tone="blue" title={`Submitted on ${fmt.day(at)}. View only.`} />
-      ) : (
-        <section className="hero x-hero" aria-live="polite">
-          <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
-            <span className="hero-ic"><SealCheck size={28} /></span>
-            <div>
-              <div className="when">Application submitted 🎉</div>
-              <div style={{ opacity: 0.9 }}>{fmt.longDate(at)} · {fmt.time(at)} IST</div>
-            </div>
-          </div>
-          <div className="grid2" style={{ gap: 12 }}>
-            <div>
-              <div className="lbl">Application ID</div>
-              <span className="x-hero-id">
-                {s.student.appId}
-                <button className="x-hero-copy" aria-label="Copy application ID" onClick={() => copyText(s.student.appId).then((ok) => update((d) => toast(d, ok ? "Application ID copied" : `Application ID: ${d.student.appId}`)))}><Copy size={15} /></button>
-              </span>
-            </div>
-            <div><div className="lbl">Programme</div>{s.student.program} · {s.student.school}</div>
-          </div>
-          <div className="row">
-            <Link className="btn light" href="/dashboard" onClick={toDash}>Pay application fee · {fee}</Link>
-            <button className="btn outline-w" onClick={() => update((d) => toast(d, "Downloading your application (PDF)…"))}><FileText size={16} /> Download PDF copy</button>
-          </div>
-          <div className="note"><b>One last step.</b> Pay the {fee} fee to complete your application. We&apos;ve emailed a copy of your answers to {s.student.email}.</div>
-        </section>
-      )}
-
-      <section className="card">
-        <div className="row between" style={{ alignItems: "flex-start" }}>
-          <div>
-            <h3>Your answers</h3>
-            <p className="sub">Submitted {fmt.dt(at)} IST</p>
-          </div>
-          {paid && <Btn kind="secondary" sm onClick={() => update((d) => toast(d, "Downloading your application (PDF)…"))}><FileText size={15} /> Download PDF copy</Btn>}
-        </div>
-        <SectionSummaries />
-      </section>
-
-      {paid ? (
-        <CtaBar title="Application complete" sub={`Application fee paid${s.fee.paidAt ? ` on ${fmt.day(s.fee.paidAt)}` : ""} · next steps are on your dashboard`}>
-          <Link className="btn primary" href="/dashboard" onClick={toDash}>Go to dashboard <ArrowRight size={16} /></Link>
-        </CtaBar>
-      ) : (
-        <CtaBar title="Next: pay the application fee" sub={`${fee} · completes your application`}>
-          <Link className="btn primary" href="/dashboard" onClick={toDash}><Receipt size={16} /> Pay application fee · {fee}</Link>
-        </CtaBar>
       )}
     </>
   );

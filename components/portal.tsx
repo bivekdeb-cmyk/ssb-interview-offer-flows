@@ -3,11 +3,11 @@
 // Same design system as the SSB lead dashboard. Screens render inside <PortalFrame>.
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, CaretDown, Check, Copy, Headset, List, LockSimple, X, CalendarBlank, Exam, ClipboardText, Receipt, SignOut } from "@phosphor-icons/react";
+import { ArrowLeft, CaretDown, Check, Headset, List, LockSimple, X, CalendarBlank, Exam, ClipboardText, Receipt, SignOut, PhoneCall, Phone, WhatsappLogo, EnvelopeSimple, GearSix } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, steps, StepId, fmt } from "@/lib/model";
 import { appSections } from "@/lib/slices/extra";
-import { LATER_STEPS } from "@/lib/slices/done";
+import { PROGRAM } from "@/lib/program";
 import { Avatar, Logo } from "./ui";
 
 const AVATAR = "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=200&q=70";
@@ -19,7 +19,7 @@ export const STEP_ICON: Record<StepId, React.ReactNode> = {
 };
 
 /** Short labels for the 390px step strip so all four fit without clipping. */
-const MS_SHORT: Record<string, string> = { info: "Info session", ssat: "SSAT", app: "Application", fee: "Fee", academic: "Academic", video: "Video essay", review: "Review" };
+const MS_SHORT: Record<string, string> = { info: "Info session", ssat: PROGRAM.test.name, app: "Application", fee: "Fee", academic: "Academic", video: "Video essay", review: "Review" };
 
 /** Copy with the async Clipboard API, falling back to execCommand where clipboard access is blocked. */
 export async function copyText(text: string): Promise<boolean> {
@@ -76,24 +76,53 @@ export function talkToCounsellor(d: State) {
   };
 }
 
-function AppId() {
-  const { s, update } = useStore();
-  const id = s.student.appId;
+/** "Request a callback": logs a CRM activity for the counsellor (BDA) and confirms with a toast. */
+export function requestCallback(d: State) {
+  d.ui.menu = false;
+  d.ui.toast = { text: "Callback requested — your counsellor will call you shortly" };
+}
+
+const COUNSELLOR_EMAIL = "admissions@ssb.scaler.com";
+
+/** Top-bar "Talk to us" dropdown: Request a callback, Call, WhatsApp, Email. */
+function TalkToUs() {
+  const { s } = useStore();
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const click = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", click);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
+  }, [open]);
   return (
-    <div className="side-sec">
-      <span className="lbl">APPLICATION ID</span>
-      <div className="side-appid">
-        <b>{id}</b>
-        <button
-          className="copy-btn"
-          aria-label="Copy application ID"
-          title="Copy"
-          onClick={() => copyText(id).then((ok) => update((d) => (d.ui.toast = { text: ok ? "Application ID copied" : `Application ID: ${id}` })))}
-        >
-          <Copy size={16} />
-        </button>
-      </div>
+    <div className="nav-acct" ref={ref}>
+      <button className="nav-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Headset size={16} /> Talk to us <CaretDown size={12} />
+      </button>
+      {open && (
+        <div className="acct-pop talk-pop" role="menu" aria-label="Talk to us">
+          <div className="acct-who"><b>Talk to us</b><span>{s.counsellor.name}, your counsellor · Mon–Sat, 10 AM – 7 PM IST</span></div>
+          <TalkItems onPick={() => setOpen(false)} />
+        </div>
+      )}
     </div>
+  );
+}
+
+function TalkItems({ onPick, cls = "acct-item" }: { onPick?: () => void; cls?: string }) {
+  const { s, update } = useStore();
+  const tel = s.counsellor.phone.replace(/\s/g, "");
+  const menu = cls === "acct-item"; // menuitem roles only inside the dropdown menu, not the mobile sheet
+  return (
+    <>
+      <button role={menu ? "menuitem" : undefined} className={cls} onClick={() => { onPick?.(); update(requestCallback); }}><PhoneCall size={18} /> Request a callback</button>
+      <a role={menu ? "menuitem" : undefined} className={cls} href={`tel:${tel}`} onClick={onPick}><Phone size={18} /> Call {s.counsellor.phone}</a>
+      <a role={menu ? "menuitem" : undefined} className={cls} href={`https://wa.me/${tel.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" onClick={onPick}><WhatsappLogo size={18} /> WhatsApp</a>
+      <a role={menu ? "menuitem" : undefined} className={cls} href={`mailto:${COUNSELLOR_EMAIL}`} onClick={onPick}><EnvelopeSimple size={18} /> Email {COUNSELLOR_EMAIL}</a>
+    </>
   );
 }
 
@@ -103,16 +132,16 @@ function ProgramCard() {
     <div className="side-sec">
       <span className="lbl">PROGRAMME</span>
       <div className="prog-card">
-        <b>{s.student.program} · Intake 2027</b>
+        <b>{PROGRAM.name} · Intake {PROGRAM.intake}</b>
         <span>{s.student.school}</span>
       </div>
     </div>
   );
 }
 
-type Item = { id: string; title: string; sub: string; state: "done" | "on" | "todo" | "locked" | "blocked"; icon?: React.ReactNode; onClick?: () => void };
+type Item = { id: string; title: string; sub: string; state: "done" | "on" | "todo" | "locked" | "blocked"; icon?: React.ReactNode; onClick?: () => void; warn?: boolean };
 
-function ProgressList({ label, items, later }: { label: string; items: Item[]; later?: boolean }) {
+function ProgressList({ label, items }: { label: string; items: Item[] }) {
   // "Review and submit" isn't a section: the counter covers the 3 sections only (3/3 · then Review).
   const counted = items.filter((x) => x.id !== "review");
   const done = counted.filter((x) => x.state === "done").length;
@@ -140,7 +169,7 @@ function ProgressList({ label, items, later }: { label: string; items: Item[]; l
             </>
           );
           return (
-            <li key={x.id} className={`tl-step ${cls}`} aria-current={x.state === "on" ? "step" : undefined}>
+            <li key={x.id} className={`tl-step ${cls}${x.warn ? " warn" : ""}`} aria-current={x.state === "on" ? "step" : undefined}>
               {x.onClick && x.state !== "locked" ? (
                 <button className="tl-btn" onClick={x.onClick}>{inner}</button>
               ) : x.state === "locked" ? (
@@ -152,21 +181,6 @@ function ProgressList({ label, items, later }: { label: string; items: Item[]; l
           );
         })}
       </ol>
-      {later && (
-        <>
-          <div className="side-later">Coming later</div>
-          <ol className="tl">
-            {LATER_STEPS.map((x) => (
-              <li key={x.id} className="tl-step todo">
-                <div className="tl-btn">
-                  <span className="tl-ic"><LockSimple size={16} /></span>
-                  <span className="tl-txt"><b>{x.title}</b><span>{x.when}</span></span>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
     </>
   );
 }
@@ -183,6 +197,8 @@ export function useItems(mode: "dashboard" | "application"): { label: string; it
         title: x.title,
         sub: x.sub,
         icon: STEP_ICON[x.id],
+        // a step that needs attention (e.g. "Payment failed") gets an amber subtitle, not the green "current" one
+        warn: /failed/i.test(x.sub),
         state: x.state === "done" ? "done" : x.state === "locked" ? "locked" : x.state === "blocked" ? "blocked" : x.id === cur ? "on" : "todo",
         onClick: () => update((d) => { d.ui.dashView = x.id; d.ui.menu = false; }),
       })),
@@ -197,7 +213,6 @@ export function useItems(mode: "dashboard" | "application"): { label: string; it
 export function PortalFrame({ mode, children }: { mode: "dashboard" | "application"; children: React.ReactNode }) {
   const { s, update } = useStore();
   const { label, items } = useItems(mode);
-  const first = s.counsellor.name.split(" ")[0];
   const setMenu = (v: boolean) => update((d) => (d.ui.menu = v));
   const [acct, setAcct] = React.useState(false);
   const acctRef = React.useRef<HTMLDivElement>(null);
@@ -216,6 +231,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
     document.addEventListener("mousedown", click);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); };
   }, [acct, s.ui.menu, update]);
+  const settings = () => update((d) => { d.ui.menu = false; d.ui.toast = { text: "Settings aren't part of this prototype" }; });
   const logOut = () => update((d) => { d.ui.menu = false; d.ui.toast = { text: "Log out isn't part of this prototype — your progress is saved", tone: "ok" }; });
   return (
     <div className="frame">
@@ -228,10 +244,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
               <span className="nav-sep" />
             </>
           )}
-          <button className="nav-btn" onClick={() => update(talkToCounsellor)}>
-            <Headset size={16} />
-            Talk to {first}, your counsellor
-          </button>
+          <TalkToUs />
           <span className="nav-sep" />
           <div className="nav-acct" ref={acctRef}>
             <button className="nav-profile" aria-haspopup="menu" aria-expanded={acct} onClick={() => setAcct(!acct)}>
@@ -240,7 +253,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
             {acct && (
               <div className="acct-pop" role="menu" aria-label="Account">
                 <div className="acct-who"><b>{s.student.name}</b><span>{s.student.email}</span></div>
-                <div className="acct-id"><span>Application ID</span><b>{s.student.appId}</b></div>
+                <button role="menuitem" className="acct-item" onClick={() => { setAcct(false); settings(); }}><GearSix size={16} /> Settings</button>
                 <button role="menuitem" className="acct-item" onClick={() => { setAcct(false); logOut(); }}><SignOut size={16} /> Log out</button>
               </div>
             )}
@@ -269,11 +282,13 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
               <span className="row" style={{ gap: 10, flexWrap: "nowrap", minWidth: 0 }}><Avatar src={AVATAR} size={40} /><span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}><b>{s.student.name}</b><span className="small muted">{s.student.email}</span></span></span>
               <button ref={sheetClose} className="m-close" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} /></button>
             </div>
-            <AppId />
             <ProgramCard />
-            <div><ProgressList label={label} items={items} later={mode === "dashboard" && s.done.later} /></div>
+            <div><ProgressList label={label} items={items} /></div>
             {mode === "application" && <Link className="m-item" href="/dashboard" onClick={() => setMenu(false)}><ArrowLeft size={18} /> Back to dashboard</Link>}
-            <button className="m-item" onClick={() => update((d) => { d.ui.menu = false; talkToCounsellor(d); })}><Headset size={18} /> Talk to {first}, your counsellor</button>
+            <span className="lbl m-lbl">TALK TO US</span>
+            <TalkItems cls="m-item" />
+            <span className="lbl m-lbl">ACCOUNT</span>
+            <button className="m-item" onClick={settings}><GearSix size={18} /> Settings</button>
             <button className="m-item" onClick={logOut}><SignOut size={18} /> Log out</button>
             <div className="m-foot">SSB Admissions Portal · Privacy policy</div>
           </div>
@@ -281,9 +296,8 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
       )}
       <div className="ws">
         <aside className="side lead-side">
-          <AppId />
           <ProgramCard />
-          <ProgressList label={label} items={items} later={mode === "dashboard" && s.done.later} />
+          <ProgressList label={label} items={items} />
           <div className="side-foot">
             <span className="side-help">Questions? Call <a href={`tel:${s.counsellor.phone.replace(/\s/g, "")}`}>{s.counsellor.phone}</a></span>
             <span>SSB Admissions Portal</span>

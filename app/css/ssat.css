@@ -115,8 +115,24 @@
 @media (prefers-reduced-motion: reduce) { .ad-pop { animation: none; } }
 .ad-coun { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
 
+
+/* v2: practice = system compatibility check banner */
+.ss-practice-banner { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; background: var(--tint); border: 1px solid var(--tl); border-radius: 12px; padding: 16px 20px; }
+.ss-practice-banner .ico { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: #fff; border: 1px solid var(--tl); color: var(--g); }
+.ss-practice-banner b { font-size: 15px; font-weight: 600; }
+.ss-practice-banner p { font-size: 13px; color: var(--mut); margin: 2px 0 0; }
+/* v2: before you start (HireTest instructions) */
+.ss-before { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ss-before li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 14px; }
+.ss-before .ico { width: 36px; height: 36px; }
+
 /* ---------- mobile (390px) ---------- */
 @media (max-width: 640px) {
+  .ss-practice-banner { grid-template-columns: 40px minmax(0, 1fr); padding: 14px; align-items: start; }
+  .ss-done-act .btn { flex: 1 1 auto; justify-content: center; }
+  .ss-practice-banner .ico { width: 40px; height: 40px; }
+  .ss-practice-banner > .btn { grid-column: 1 / -1; justify-content: center; }
+  .ss-proto .row .btn { justify-content: center; }
   .ss-mobile-only { display: block; }
   .ss-kv { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 14px; }
   .ss-kv dd { margin-bottom: 10px; }

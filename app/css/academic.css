@@ -1,5 +1,5 @@
 /* ======================================================================
-   AREA 4 · Academic details & uploads (prefix: ac-)
+   AREA 3 · Academic details + application page shell (prefix: ac-, ap-)
    ====================================================================== */
 .ac-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .ac-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -8,9 +8,14 @@
 .ac-errmsg { display: inline-flex; align-items: flex-start; gap: 5px; }
 .ac-errmsg svg, .ac-warn svg { flex-shrink: 0; margin-top: 2px; }
 .field .help.ac-warn { color: var(--amb); display: inline-flex; gap: 5px; }
+/* (legacy, other areas rely on these) */
 .field select { width: 100%; min-height: 42px; }
-.field input { min-height: 42px; }
-.field.err input[aria-invalid] { background: var(--redBg); }
+.field input:not([type=radio]):not([type=checkbox]) { min-height: 42px; }
+.ac-f select { width: 100%; }
+.ac-f select, .ac-f input:not([type=radio]) { height: 44px; min-height: 44px; }
+.field.ac-f.err input[aria-invalid] { background: var(--redBg); }
+.field.ac-f.err select:hover { border-color: var(--red); }
+.ac-type button:focus-visible, .ac-upbtn:focus-visible, .ac-chip-x:focus-visible, .ac-radio:focus-within, .ap-back:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; }
 
 /* score: type segmented + value + out of */
 .ac-score { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
@@ -20,7 +25,7 @@
 .ac-num input { width: 100%; padding-right: 30px; }
 .ac-suffix { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--m2); font-weight: 600; pointer-events: none; }
 .ac-outof { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--m2); }
-.ac-outof select { width: auto; min-width: 64px; }
+.ac-outof select { width: auto; min-width: 80px; }
 .ac-sug { font-size: 13px; font-weight: 600; align-self: flex-start; padding-left: 19px; }
 
 /* class 12 results radio */
@@ -28,37 +33,10 @@
 .ac-radios legend { font-weight: 500; font-size: 13px; padding: 0; margin-bottom: 6px; }
 .ac-radios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ac-radios legend, .ac-radios .help { grid-column: 1 / -1; }
-.ac-radio { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-weight: 500; font-size: 14px; cursor: pointer; background: #fff; min-height: 44px; }
-.ac-radio input { accent-color: var(--g); width: 16px; height: 16px; margin: 0; }
+.ac-radios .ac-radio { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-weight: 500; font-size: 14px; cursor: pointer; background: #fff; min-height: 44px; }
+.ac-radio input { accent-color: var(--g); width: 16px; height: 16px; min-height: 0; margin: 0; flex-shrink: 0; }
 .ac-radio.on { border-color: var(--g); background: var(--tint); color: var(--gd); }
 .ac-radios.err .ac-radio { border-color: var(--red); }
-
-/* dropzone */
-.ac-drop { border: 1.5px dashed #c4cec7; border-radius: 8px; background: var(--soft); padding: 26px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; transition: background .15s, border-color .15s; }
-.ac-drop b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.ac-drop.drag { border-color: var(--g); background: var(--tint); }
-.ac-drop.err { border-color: var(--red); background: var(--redBg); }
-.ac-drop-ic { width: 60px; height: 60px; border-radius: 50%; background: var(--tint); color: var(--gd); display: grid; place-items: center; margin-bottom: 4px; }
-.ac-drop-ic.bad { background: #fbd9d4; color: var(--red); }
-.ac-mob, .ac-mob-btn { display: none !important; }
-
-/* file row */
-.ac-file { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fff; min-width: 0; }
-.ac-file.bad { border-color: var(--redL); background: var(--redBg); }
-.ac-file-ic { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--soft); color: var(--m2); flex-shrink: 0; }
-.ac-file-ic.ok { background: var(--tint); color: var(--g); }
-.ac-file-ic.bad { background: #fbd9d4; color: var(--red); }
-.ac-file-txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.ac-file-txt b { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-file-txt span { font-size: 12px; color: var(--m2); }
-.ac-meter { margin-top: 4px; height: 6px; }
-.ac-meter i { transition: width .25s; }
-.ac-file-act { display: flex; align-items: center; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
-.ac-file-act .btn.ghost { padding: 6px 8px; }
-.ac-del { color: var(--red) !important; }
-.ac-confirm span { font-size: 13px; font-weight: 600; margin-right: 6px; }
-.ac-undo { padding: 8px 12px; }
-.ac-undo .linkbtn { font-size: 13px; }
 
 /* error summary */
 .ac-summary { outline: none; }
@@ -72,27 +50,38 @@
 .ac-offline { color: var(--amb); }
 .ac-okic { color: var(--g); vertical-align: -1px; }
 
-/* preview dialog */
-.ac-preview { width: min(760px, 100%); }
-.ac-x { flex-shrink: 0; }
-.ac-pv-body { border: 1px solid var(--line); border-radius: 8px; background: var(--soft); height: min(60vh, 560px); display: grid; place-items: center; overflow: auto; }
-.ac-pv-body iframe { width: 100%; height: 100%; border: 0; }
-.ac-pv-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.ac-mock { background: #fffef9; border: 1px solid var(--line); width: min(440px, 92%); padding: 24px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #3b423e; text-align: center; }
-.ac-mock b { font-size: 14px; }
-.ac-mock-rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); margin: 8px 0; text-align: left; }
-.ac-mock-rows div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
-
 /* unsaved-changes dialog */
 .ac-guard { width: min(480px, 100%); }
 .ac-guard-act { justify-content: flex-end; }
 
-/* read-only file */
-.ac-rofile { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--gd); font-weight: 600; font-size: 13px; text-align: right; }
-.ac-rofile:hover { text-decoration: underline; }
-.ac-rofile .muted { font-weight: 500; }
+/* v2 plain upload field */
+.ac-upbtn { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; padding: 0 16px; border: 1px dashed #b9c6bd; border-radius: 8px; background: var(--soft); color: var(--gd); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.ac-upbtn:hover { background: var(--tint); border-color: var(--g); }
+.ac-upbtn.err { border-color: var(--red); background: var(--redBg); color: var(--red); }
+.ac-chip { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; width: min(320px, 100%); max-width: 100%; min-width: 0; border: 1px solid var(--tl); background: var(--tint); border-radius: 8px; padding: 8px 6px 8px 12px; }
+.ac-chip-ic { color: var(--g); display: grid; place-items: center; flex-shrink: 0; }
+.ac-chip-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ac-chip-txt b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-chip-txt span { font-size: 12px; color: var(--m2); }
+.ac-chip-x { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--m2); cursor: pointer; }
+.ac-chip-x:hover { background: #fff; color: var(--red); }
+
+/* keep these ready */
+.ac-ready { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.ac-ready li { display: flex; gap: 10px; align-items: flex-start; }
+.ac-ready svg { color: var(--g); flex-shrink: 0; margin-top: 1px; }
+
+/* application page shell: back link (mobile/tablet) + qualified banner */
+.ap-back { display: none; align-items: center; gap: 6px; align-self: flex-start; width: fit-content; font-size: 14px; font-weight: 600; color: var(--gd); text-decoration: none; min-height: 44px; }
+.ap-back:hover { text-decoration: underline; }
+.ap-qual { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--tl); background: var(--tint); border-radius: var(--r); color: var(--gd); }
+.ap-qual svg { flex-shrink: 0; color: var(--g); align-self: flex-start; margin-top: 1px; }
+.ap-qual div { display: flex; flex-direction: column; gap: 2px; }
+.ap-qual b { font-size: 15px; color: var(--ink); }
+.ap-qual span { font-size: 13px; color: var(--m2); }
 
 @media (max-width: 1024px) {
+  .ap-back { display: inline-flex; }
   .ac-grid2 { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -104,20 +93,11 @@
   .ac-type button { flex: 1; min-height: 44px; }
   .ac-num { min-width: 0; }
   .ac-outof select { flex: 1; }
-  .field input, .field select { min-height: 44px; font-size: 16px; }
-  .ac-desk { display: none; }
-  .ac-mob { display: inline !important; }
-  .ac-mob-btn { display: inline-flex !important; }
-  .ac-drop { padding: 22px 16px; }
-  .ac-drop .btn { min-height: 44px; }
-  .ac-file { flex-wrap: wrap; }
-  .ac-file-txt { flex-basis: calc(100% - 48px); }
-  .ac-file-act { width: 100%; justify-content: flex-start; gap: 2px; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
-  .ac-file-act .btn.ghost { min-height: 44px; padding: 6px 10px; justify-content: center; }
-  .ac-file-act .btn.ghost:first-child { margin-left: -10px; }
-  .ac-confirm { padding-left: 0 !important; }
+  .field input:not([type=radio]):not([type=checkbox]), .field select { min-height: 44px; font-size: 16px; }
+  .ap-back { margin: -10px 0 -6px; }
   .ac-guard-act { flex-direction: column-reverse; align-items: stretch; }
   .ac-guard-act .btn { justify-content: center; }
-  .ac-pv-body { height: 55vh; }
-  .ac-rofile { flex-wrap: wrap; justify-content: flex-end; }
+  .ac-upbtn { align-self: stretch; justify-content: center; }
+  .ac-chip { align-self: stretch; }
+  .ac-chip-txt { flex: 1; }
 }

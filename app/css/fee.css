@@ -129,3 +129,37 @@
   .fee-opening { width: 100% !important; border-radius: 16px 16px 0 0; }
   .fee-cns-card { flex-direction: row; }
 }
+
+/* ---------- v2 polish: section rows, totals, billing, receipt ---------- */
+.fee-sec-act { display: grid; grid-template-columns: auto 48px; justify-items: end; }
+.fee-sec-act > .tag { grid-column: 1; }
+.fee-kv .tot { align-items: center; }
+.fee-kv .tot > span { color: var(--ink); font-weight: 600; font-size: 14px; }
+.fee-kv b { min-width: 0; }
+.fee-break { overflow-wrap: anywhere; }
+.fee-mono { font-variant-numeric: tabular-nums; letter-spacing: .3px; }
+.fee-receipt-note { align-items: flex-start; line-height: 1.5; }
+.fee-receipt-note svg { margin-top: 2px; }
+.fee-receipt-note b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.fee-gw-contact { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: #3b423e; margin-top: -6px; padding: 0 2px; }
+.fee-gw-contact span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.fee-gw-contact svg { color: var(--m2); flex-shrink: 0; }
+@media (max-width: 640px) {
+  .fee-sec-act { display: flex; }
+  .fee-gw-contact { flex-direction: column; }
+}
+
+/* ---------- v2: what happens next ---------- */
+.fee-next { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.fee-next li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
+.fee-next li:first-child { border-top: 0; }
+.fee-next li.on { background: var(--tint); }
+.fee-next-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--line); background: #fff; color: var(--m2); }
+.fee-next li.on .fee-next-n { background: var(--g); border-color: var(--g); color: #fff; }
+.fee-next b { display: block; font-size: 14px; font-weight: 600; }
+.fee-next small { display: block; font-size: 13px; color: var(--mut); }
+.fee-next-when { font-size: 12px; color: var(--m2); text-align: right; }
+@media (max-width: 640px) {
+  .fee-next li { grid-template-columns: 28px minmax(0, 1fr); gap: 4px 12px; padding: 12px; }
+  .fee-next-when { grid-column: 2; text-align: left; }
+}

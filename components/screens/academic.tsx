@@ -1,22 +1,20 @@
 "use client";
-// AREA 4 · Academic details & uploads (60–65 + new). Also renders read-only when the application is submitted (91).
+// AREA 3 · Academic details (60–65). v2: plain upload field, single Continue, Keep these ready from PROGRAM.
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowClockwise, ArrowRight, ArrowsClockwise, Camera, CheckCircle, Eye, FileImage, FilePdf, Info, Plus, Trash, UploadSimple, WarningCircle, X,
-} from "@phosphor-icons/react";
+import { ArrowRight, CheckCircle, FileImage, FilePdf, Plus, UploadSimple, WarningCircle, X } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
-import { fmt, sectionsDone, State } from "@/lib/model";
+import { sectionsDone, State, fmt } from "@/lib/model";
+import { PROGRAM } from "@/lib/program";
 import {
-  AcademicSlice, ACCEPT_ATTR, ACCEPT_EXT, anyUploading, BOARDS, boardLabel, CLASS_TITLE, ClassBlock, ClassId, dataOf, ENTRANCE, EntranceId,
-  entranceError, errLabel, EXAM_MONTHS, ext, fileRequired, fmtBytes, fmtScore, MAX_BYTES, newFileId, Score, scoreError, scoreSuggestion, STATES,
-  UploadFile, validate, fillAcademic,
+  AcademicSlice, ACCEPT_ATTR, BOARDS, CLASS_TITLE, ClassId, dataOf, ENTRANCE, EntranceId,
+  entranceError, errLabel, EXAM_MONTHS, ext, fileRequired, fmtBytes, newFileId, Score, scoreError, scoreSuggestion, STATES,
+  validate, fillAcademic,
 } from "@/lib/slices/academic";
-import { Btn, Card, Intro, KV, Notice, Tag } from "@/components/ui";
+import { Btn, Card, Intro, Notice } from "@/components/ui";
 import { CtaBar } from "@/components/portal";
+import { EditSaveBar } from "@/components/screens/extra";
 
-/** Object URLs for files picked in this session (fixtures have none → mock preview). */
-const URLS = new Map<string, string>();
 const CLASSES: ClassId[] = ["c10", "c11", "c12"];
 
 type Edit = (fn: (a: AcademicSlice, d: State) => void, clear?: string[]) => void;
@@ -30,6 +28,7 @@ function useEdit(): Edit {
       clear?.forEach((k) => delete a.errors[k]);
       if (!Object.keys(a.errors).length) a.summary = "none";
       if (a.status === "not_started") a.status = "in_progress";
+      if (d.review.editing === "academic") return; // edit-from-Review: EditSaveBar owns save/cancel
       if (a.status === "completed") a.dirty = true;
       else a.save = { state: "saving", at: a.save.at };
     });
@@ -70,7 +69,7 @@ function ScoreInput({ id, label, score, err, req, opt, onChange, onBlur, help }:
 }) {
   const sug = err ? scoreSuggestion(score) : null;
   return (
-    <F id={id} label={label} req={req} opt={opt} err={err} help={help ?? (score.type === "pct" ? "As printed, e.g. 92.4" : `e.g. 9.2 out of ${score.outOf}`)}
+    <F id={id} label={label} req={req} opt={opt} err={err} help={help ?? (score.type === "pct" ? "As printed on your marksheet" : `As printed, out of ${score.outOf}`)}
       after={sug ? <button type="button" className="linkbtn ac-sug" onClick={() => onChange({ ...score, value: sug })}>Use {sug}%</button> : null}>
       <div className="ac-score">
         <div className="seg ac-type" role="radiogroup" aria-label={`${label}: score type`}>
@@ -107,244 +106,54 @@ function ScoreInput({ id, label, score, err, req, opt, onChange, onBlur, help }:
   );
 }
 
-// ---------- uploads ----------
-const FileIc = ({ f }: { f: { mime: string } }) => (f.mime === "application/pdf" ? <FilePdf size={22} /> : <FileImage size={22} />);
 
-function UploadField({ cid, readOnly }: { cid: ClassId; readOnly?: boolean }) {
-  const { s, update } = useStore();
+// ---------- upload (v2: plain field → file chip + remove) ----------
+const FileIc = ({ mime }: { mime: string }) => (mime === "application/pdf" ? <FilePdf size={20} /> : <FileImage size={20} />);
+
+function UploadField({ cid }: { cid: ClassId }) {
+  const { s } = useStore();
   const edit = useEdit();
   const a = s.academic;
-  const up = a.cls[cid].upload;
-  const f = up.file;
+  const f = a.cls[cid].upload.file;
   const key = `${cid}.file`;
   const err = a.errors[key];
   const req = fileRequired(a, cid);
   const who = CLASS_TITLE[cid];
   const input = useRef<HTMLInputElement>(null);
-  const cam = useRef<HTMLInputElement>(null);
-  const [drag, setDrag] = useState(false);
+  const label = cid === "c12" && a.cls.c12.status === "awaited" ? "Pre-board marksheet" : "Marksheet";
 
   const pick = (file: File | undefined) => {
     if (!file) return;
     const e = ext(file.name);
-    const reason = !ACCEPT_EXT.includes(e) ? "wrong_type" : file.size === 0 ? "empty" : file.size > MAX_BYTES ? "too_large" : null;
-    if (reason) {
-      edit((x) => { x.cls[cid].upload.rejected = { name: file.name, bytes: file.size, reason }; x.cls[cid].upload.file = null; });
-      return;
-    }
-    const id = newFileId();
-    const url = URL.createObjectURL(file);
-    URLS.set(id, url);
     const mime = e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : "image/jpeg";
-    edit((x) => {
-      x.cls[cid].upload = { file: { id, name: file.name, bytes: file.size, mime, status: "uploading", progress: 0, tries: 0, at: null }, rejected: null, confirmRemove: false, removed: null };
-    }, [key]);
-    if (mime !== "application/pdf") {
-      const img = new Image();
-      img.onload = () => {
-        if (Math.min(img.naturalWidth, img.naturalHeight) < 800)
-          update((d) => { const g = d.academic.cls[cid].upload.file; if (g?.id === id) g.small = true; });
-      };
-      img.src = url;
-    }
+    edit((x, d) => { x.cls[cid].upload.file = { id: newFileId(), name: file.name, bytes: file.size, mime, status: "done", at: d.now }; }, [key]);
   };
-  const browse = () => input.current?.click();
-
-  const hidden = (
-    <>
-      <input ref={input} id={`file-${cid}`} type="file" accept={ACCEPT_ATTR} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-      <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-    </>
-  );
-
-  if (readOnly) {
-    return f && f.status === "done" ? (
-      <button type="button" className="ac-rofile" onClick={() => update((d) => { d.academic.preview = cid; })}>
-        <FileIc f={f} /> {f.name} <span className="muted">· {fmtBytes(f.bytes)}</span> <Eye size={16} /> View
-      </button>
-    ) : (
-      <span className="muted">Not uploaded</span>
-    );
-  }
-
-  const label = cid === "c12" && a.cls.c12.status === "awaited" ? "Pre-board marksheet" : "Marksheet";
-  const recentlyRemoved = !f && up.removed && s.now - up.removed.at < 8000;
 
   return (
-    <div className={`field ac-f${err || up.rejected ? " err" : ""}`} id={`f-${key}`}>
-      <label>
+    <div className={`field ac-f${err ? " err" : ""}`} id={`f-${key}`}>
+      <label htmlFor={`file-${cid}`}>
         {label}
         {req ? <span className="ac-req"> *</span> : <span className="muted" style={{ fontWeight: 400 }}> (optional)</span>}
       </label>
-      {hidden}
+      <input ref={input} id={`file-${cid}`} type="file" accept={ACCEPT_ATTR} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
       {f ? (
-        <div className={`ac-file${f.status === "error" ? " bad" : ""}`}>
-          <span className={`ac-file-ic${f.status === "done" ? " ok" : f.status === "error" ? " bad" : ""}`}>
-            {f.status === "done" ? <CheckCircle size={22} weight="fill" /> : f.status === "error" ? <WarningCircle size={22} weight="fill" /> : <FileIc f={f} />}
-          </span>
-          <div className="ac-file-txt">
-            <b title={f.name}>{f.name}</b>
-            {f.status === "uploading" ? (
-              <>
-                <span>{fmtBytes(f.bytes)} · Uploading… {Math.round(f.progress)}%</span>
-                <div className="meter ac-meter" role="progressbar" aria-label={`Uploading ${f.name}`} aria-valuenow={Math.round(f.progress)} aria-valuemin={0} aria-valuemax={100}>
-                  <i style={{ width: `${f.progress}%` }} />
-                </div>
-              </>
-            ) : (
-              <span>{fmtBytes(f.bytes)}{f.status === "done" && f.at ? ` · Uploaded ${fmt.time(f.at)} IST` : ""}</span>
-            )}
-          </div>
-          {up.confirmRemove ? (
-            <div className="ac-file-act ac-confirm">
-              <span>Remove this file?</span>
-              <Btn kind="danger" sm onClick={() => edit((x) => { const u = x.cls[cid].upload; if (u.file) u.removed = { file: u.file, at: s.now }; u.file = null; u.confirmRemove = false; })}>Remove</Btn>
-              <Btn kind="secondary" sm onClick={() => update((d) => { d.academic.cls[cid].upload.confirmRemove = false; })}>Keep</Btn>
-            </div>
-          ) : (
-            <div className="ac-file-act">
-              {f.status === "uploading" && (
-                <Btn kind="secondary" sm onClick={() => edit((x) => { x.cls[cid].upload.file = null; })}><X size={14} /> Cancel</Btn>
-              )}
-              {f.status === "error" && f.error === "failed" && (
-                <>
-                  <Tag tone="red">Failed</Tag>
-                  <Btn kind="secondary" sm onClick={() => edit((x) => { const g = x.cls[cid].upload.file; if (g) { g.status = "uploading"; g.progress = 0; g.error = undefined; g.tries = Math.max(1, g.tries); } }, [key])}>
-                    <ArrowClockwise size={14} /> Retry
-                  </Btn>
-                </>
-              )}
-              {f.status === "error" && f.error === "protected" && (
-                <>
-                  <Tag tone="red">Can&apos;t open</Tag>
-                  <Btn kind="secondary" sm onClick={browse}><ArrowsClockwise size={14} /> Replace</Btn>
-                </>
-              )}
-              {f.status === "done" && (
-                <>
-                  <Btn kind="ghost" sm aria-label={`View ${f.name}`} onClick={() => update((d) => { d.academic.preview = cid; })}><Eye size={16} /> <span className="ac-lbl">View</span></Btn>
-                  <Btn kind="ghost" sm aria-label={`Replace ${f.name}`} onClick={browse}><ArrowsClockwise size={16} /> <span className="ac-lbl">Replace</span></Btn>
-                </>
-              )}
-              {f.status !== "uploading" && (
-                <Btn kind="ghost" sm className="ac-del" aria-label={`Remove ${f.name}`} onClick={() => update((d) => { d.academic.cls[cid].upload.confirmRemove = true; })}>
-                  <Trash size={16} /> <span className="ac-lbl">Remove</span>
-                </Btn>
-              )}
-            </div>
-          )}
+        <div className="ac-chip">
+          <span className="ac-chip-ic"><FileIc mime={f.mime} /></span>
+          <span className="ac-chip-txt"><b title={f.name}>{f.name}</b><span>{fmtBytes(f.bytes)}</span></span>
+          <button type="button" className="ac-chip-x" aria-label={`Remove ${f.name}`} onClick={() => edit((x) => { x.cls[cid].upload.file = null; })}>
+            <X size={16} />
+          </button>
         </div>
       ) : (
-        <>
-          {recentlyRemoved && (
-            <div className="hint ac-undo">
-              <Info size={16} /> <span>{up.removed!.file.name} removed.</span>
-              <button type="button" className="linkbtn" onClick={() => edit((x) => { const u = x.cls[cid].upload; if (u.removed) { u.file = u.removed.file; u.removed = null; } }, [key])}>Undo</button>
-            </div>
-          )}
-          <div
-            className={`ac-drop${err || up.rejected ? " err" : ""}${drag ? " drag" : ""}`}
-            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
-          >
-            <span className={`ac-drop-ic${up.rejected ? " bad" : ""}`}>{up.rejected ? <WarningCircle size={26} weight="fill" /> : <UploadSimple size={26} />}</span>
-            {up.rejected ? (
-              <>
-                <b>
-                  {up.rejected.reason === "too_large"
-                    ? `${up.rejected.name} is ${fmtBytes(up.rejected.bytes)}. The limit is 5 MB.`
-                    : up.rejected.reason === "wrong_type"
-                      ? `'.${ext(up.rejected.name) || "?"}' files can't be uploaded.`
-                      : `${up.rejected.name} looks empty or damaged.`}
-                </b>
-                <span className="muted small">Accepted: PDF, JPG or PNG · up to 5 MB</span>
-                <Btn kind="secondary" sm onClick={browse} aria-label={`Choose another file for ${who} marksheet`}>Choose another file</Btn>
-              </>
-            ) : (
-              <>
-                <b><span className="ac-desk">Drop your file here</span><span className="ac-mob">Choose a file</span></b>
-                <span className="muted small"><span className="ac-desk">or attach it from your device</span><span className="ac-mob">from your files, photos or camera</span></span>
-                <div className="row" style={{ justifyContent: "center" }}>
-                  <Btn kind="secondary" sm onClick={browse} aria-label={`Upload ${who} ${label.toLowerCase()}`} aria-describedby={err ? `e-${key}` : undefined}>Browse files</Btn>
-                  <Btn kind="secondary" sm className="ac-mob-btn" onClick={() => cam.current?.click()}><Camera size={14} /> Take photo</Btn>
-                </div>
-                <span className="muted small">PDF, JPG or PNG · up to 5 MB</span>
-              </>
-            )}
-          </div>
-        </>
+        <button type="button" className={`ac-upbtn${err ? " err" : ""}`} onClick={() => input.current?.click()} aria-describedby={err ? `e-${key}` : undefined}>
+          <UploadSimple size={18} /> Upload {who} {label.toLowerCase()}
+        </button>
       )}
-      {up.rejected && !f ? (
-        <span className="help ac-errmsg" id={`e-${key}`}>
-          <WarningCircle size={14} weight="fill" />{" "}
-          {up.rejected.reason === "too_large" ? "Try a PDF compressor, or take a clear photo instead." : up.rejected.reason === "wrong_type" ? "Upload a PDF, JPG or PNG." : "Choose another file."}
-        </span>
-      ) : f?.status === "error" ? (
-        <span className="help ac-errmsg" id={`e-${key}`}>
-          <WarningCircle size={14} weight="fill" />{" "}
-          {f.error === "protected" ? "This PDF is password-protected. Remove the password, or upload a screenshot or photo instead." : "Upload failed. Check your connection and try again."}
-        </span>
-      ) : err ? (
+      {err ? (
         <span className="help ac-errmsg" id={`e-${key}`}><WarningCircle size={14} weight="fill" /> {err}</span>
-      ) : f?.small ? (
-        <span className="help ac-warn"><WarningCircle size={14} weight="fill" /> This photo looks small. Make sure the marks are readable.</span>
       ) : cid === "c11" && req ? (
         <span className="help">Required while your Class 12 results are awaited.</span>
       ) : null}
-    </div>
-  );
-}
-
-// ---------- preview dialog (62c) ----------
-function PreviewModal() {
-  const { s, update } = useStore();
-  const cid = s.academic.preview;
-  const f = cid ? s.academic.cls[cid].upload.file : null;
-  const close = () => update((d) => { d.academic.preview = null; });
-  useEffect(() => {
-    if (!cid) return;
-    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  });
-  if (!cid || !f) return null;
-  const url = URLS.get(f.id);
-  const c = s.academic.cls[cid];
-  return (
-    <div className="scrim" onClick={close}>
-      <div className="modal ac-preview" role="dialog" aria-modal aria-label={`Preview ${f.name}`} onClick={(e) => e.stopPropagation()}>
-        <div className="row between" style={{ flexWrap: "nowrap" }}>
-          <h3 style={{ fontSize: 16, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</h3>
-          <button className="m-close ac-x" aria-label="Close preview" onClick={close}><X size={18} /></button>
-        </div>
-        <div className="ac-pv-body">
-          {url && f.mime === "application/pdf" ? (
-            <iframe src={url} title={f.name} />
-          ) : url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt={`${CLASS_TITLE[cid]} marksheet`} />
-          ) : (
-            <div className="ac-mock" aria-label="Marksheet preview">
-              <b>{c.board === "CBSE" ? "Central Board of Secondary Education" : boardLabel(c) || "Board of Education"}</b>
-              <span>{cid === "c10" ? "Secondary School Examination" : cid === "c11" ? "Class XI Annual Examination" : "Senior School Certificate Examination"} · Statement of marks</span>
-              <span>Candidate: {s.student.name.toUpperCase()}</span>
-              <div className="ac-mock-rows">
-                {["English", "Mathematics", "Economics", "Accountancy", "Business Studies"].map((x, i) => (
-                  <div key={x}><span>{x}</span><span>{[95, 97, 92, 94, 93][i]}</span></div>
-                ))}
-              </div>
-              <span>Result: PASS · {fmtScore(c.score) || "—"}</span>
-            </div>
-          )}
-        </div>
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          {!s.app.submitted && (
-            <Btn kind="secondary" onClick={() => { close(); setTimeout(() => document.getElementById(`file-${cid}`)?.click(), 0); }}><ArrowsClockwise size={16} /> Replace</Btn>
-          )}
-          <Btn onClick={close}>Close</Btn>
-        </div>
-      </div>
     </div>
   );
 }
@@ -544,40 +353,14 @@ function ErrorSummary() {
   );
 }
 
-// ---------- read-only (submitted) ----------
-function ReadOnly() {
-  const { s, update } = useStore();
-  const a = s.academic;
-  const ent = ENTRANCE.filter((x) => a.entrance[x.id]);
+// ---------- keep these ready (from PROGRAM) ----------
+function KeepReady() {
   return (
-    <>
-      <Intro title="Academic details" sub="Your Class 10, 11 and 12 scores and marksheets." status="Submitted" tone="green" />
-      <Notice tone="blue" title={s.app.submittedAt ? `Submitted on ${fmt.dt(s.app.submittedAt)} IST · view only` : "Submitted · view only"}>
-        You can view your answers, but you can no longer change them. Need to correct something? Talk to your admissions counsellor.
-      </Notice>
-      {CLASSES.map((cid) => {
-        const c = a.cls[cid];
-        const rows: [React.ReactNode, React.ReactNode][] = [];
-        if (cid === "c12" && c.status === "awaited") {
-          rows.push(["Results", `Awaited · exams ${c.examMonth || "—"}`]);
-          rows.push(["Pre-board score", fmtScore(c.pre) || "Not provided"]);
-        } else rows.push(["Score", fmtScore(c.score) || "Not provided"]);
-        rows.push(["Board", boardLabel(c) || "Not provided"]);
-        rows.push([cid === "c12" && c.status === "awaited" ? "Pre-board marksheet" : "Marksheet", <UploadField key="f" cid={cid} readOnly />]);
-        return (
-          <Card key={cid} title={CLASS_TITLE[cid]}>
-            <KV rows={rows} />
-          </Card>
-        );
-      })}
-      <Card title="Entrance scores">
-        {ent.length ? <KV rows={ent.map((x) => [x.label, a.entrance[x.id]])} /> : <p className="muted">None added</p>}
-      </Card>
-      <PreviewModal />
-      <CtaBar title="View only" sub={s.app.submittedAt ? `Submitted ${fmt.dt(s.app.submittedAt)} IST` : "Submitted"}>
-        <Btn kind="secondary" onClick={() => { update((d) => { d.ui.section = "review"; }); document.querySelector(".content")?.scrollTo({ top: 0 }); }}>Back to summary</Btn>
-      </CtaBar>
-    </>
+    <Card title="Keep these ready" sub="Having them at hand makes this a one-sitting job.">
+      <ul className="ac-ready">
+        {PROGRAM.application.keepReady.map((x) => <li key={x}><CheckCircle size={18} weight="fill" /> {x}</li>)}
+      </ul>
+    </Card>
   );
 }
 
@@ -587,37 +370,9 @@ export function AcademicScreen() {
   const router = useRouter();
   const a = s.academic;
   const completed = a.status === "completed";
-  const uploading = anyUploading(a);
   const [focusReq, setFocusReq] = useState(0);
   const pendingEl = useRef<HTMLElement | null>(null);
   const bypass = useRef(false);
-
-  // Simulated upload progress (names containing "fail" fail once at ~60%; "password"/"locked" PDFs are unreadable).
-  useEffect(() => {
-    if (!uploading || s.app.submitted) return;
-    const t = setInterval(() => {
-      update((d) => {
-        const x = d.academic;
-        CLASSES.forEach((cid) => {
-          const f = x.cls[cid].upload.file;
-          if (!f || f.status !== "uploading") return;
-          f.progress = Math.min(100, f.progress + 7);
-          const n = f.name.toLowerCase();
-          if (f.tries === 0 && n.includes("fail") && f.progress >= 60) {
-            f.status = "error"; f.error = "failed"; f.tries = 1;
-            d.ui.toast = { text: `Upload failed: ${f.name}. Try again.`, tone: "err" };
-          } else if (f.progress >= 100) {
-            f.tries += 1;
-            if (f.mime === "application/pdf" && /password|protected|locked/.test(n)) { f.status = "error"; f.error = "protected"; }
-            else { f.status = "done"; f.at = d.now; delete x.errors[`${cid}.file`]; }
-            if (x.status === "completed") x.dirty = true;
-            else x.save = { state: "saving", at: x.save.at };
-          }
-        });
-      });
-    }, 280);
-    return () => clearInterval(t);
-  }, [uploading, s.app.submitted, update]);
 
   // Autosave (simulated round trip).
   useEffect(() => {
@@ -626,7 +381,7 @@ export function AcademicScreen() {
     return () => clearTimeout(t);
   }, [a.save.state, update]);
 
-  // Move focus to the error summary after a failed save.
+  // Move focus to the error summary after a failed Continue.
   useEffect(() => {
     if (!focusReq) return;
     const el = document.getElementById("ac-summary");
@@ -639,7 +394,7 @@ export function AcademicScreen() {
     if (!a.dirty || s.app.submitted) return;
     const onClick = (e: MouseEvent) => {
       if (bypass.current) return;
-      const el = (e.target as HTMLElement).closest<HTMLElement>(".nav-back, button.tl-btn, button.ms-step, a.m-item");
+      const el = (e.target as HTMLElement).closest<HTMLElement>(".nav-back, .ap-back, button.tl-btn, button.ms-step, a.m-item");
       if (!el || el.textContent?.includes("Academic details")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -652,18 +407,33 @@ export function AcademicScreen() {
     return () => { document.removeEventListener("click", onClick, true); window.removeEventListener("beforeunload", onUnload); };
   }, [a.dirty, s.app.submitted, update]);
 
-  if (s.app.submitted) return <ReadOnly />;
+  // Escape closes the guard / save-confirm dialogs (same as Stay / Cancel).
+  useEffect(() => {
+    if (!a.guard && !a.confirmSave) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") update((d) => { d.academic.guard = false; d.academic.confirmSave = false; }); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [a.guard, a.confirmSave, update]);
 
-  const fail = () => {
-    setFocusReq((n) => n + 1);
-  };
-
-  const saveAndContinue = () => {
-    if (uploading) return;
+  const top = () => document.querySelector(".content")?.scrollTo({ top: 0 });
+  const isEdit = s.review.editing === "academic";
+  /** Edit-from-Review: block the save on errors; otherwise record the answers as saved (Cancel restores the snapshot). */
+  const checkEdit = (): boolean => {
     const e = validate(a);
     if (Object.keys(e).length) {
       update((d) => { d.academic.errors = e; d.academic.summary = "client"; });
-      fail();
+      setFocusReq((n) => n + 1);
+      return false;
+    }
+    update((d) => { const x = d.academic; x.errors = {}; x.summary = "none"; x.dirty = false; x.saved = dataOf(x); x.save = { state: "saved", at: d.now }; });
+    return true;
+  };
+
+  const cont = () => {
+    const e = validate(a);
+    if (Object.keys(e).length) {
+      update((d) => { d.academic.errors = e; d.academic.summary = "client"; if (d.academic.status === "not_started") d.academic.status = "in_progress"; });
+      setFocusReq((n) => n + 1);
       return;
     }
     update((d) => {
@@ -674,26 +444,34 @@ export function AcademicScreen() {
       d.ui.section = "extra";
       d.ui.toast = { text: `Academic details done. ${sectionsDone(d)} of 3.` };
     });
-    document.querySelector(".content")?.scrollTo({ top: 0 });
+    top();
   };
 
-  const saveChanges = (): boolean => {
-    if (uploading) return false;
+  /** Validate, then save. Returns false if there are errors. */
+  const commit = (after?: (d: State) => void): boolean => {
     const e = validate(a);
     if (Object.keys(e).length) {
-      update((d) => { d.academic.errors = e; d.academic.summary = "client"; d.academic.guard = false; });
-      fail();
+      update((d) => { d.academic.errors = e; d.academic.summary = "client"; d.academic.guard = false; d.academic.confirmSave = false; });
+      setFocusReq((n) => n + 1);
       return false;
     }
     update((d) => {
       const x = d.academic;
-      x.errors = {}; x.summary = "none"; x.dirty = false; x.guard = false;
+      x.errors = {}; x.summary = "none"; x.dirty = false; x.guard = false; x.confirmSave = false;
       x.save = { state: "saved", at: d.now };
       x.saved = dataOf(x);
-      d.ui.toast = { text: "Academic details saved." };
+      d.ui.toast = { text: "Changes saved" };
+      after?.(d);
     });
     return true;
   };
+  const askSave = () => {
+    const e = validate(a);
+    if (Object.keys(e).length) { commit(); return; }
+    update((d) => { d.academic.confirmSave = true; });
+  };
+  // After saving an edit: back to the review if every section is done (edit-from-review flow).
+  const saveConfirmed = () => { if (commit((d) => { if (sectionsDone(d) === 3) d.ui.section = "review"; })) top(); };
 
   const discard = (quiet?: boolean) =>
     update((d) => {
@@ -717,8 +495,7 @@ export function AcademicScreen() {
 
   const nErr = Object.keys(a.errors).length;
   const saveLine =
-    uploading ? <span>Wait for your marksheet to finish uploading</span>
-    : a.summary === "server" && nErr ? <span className="ac-savefail">{nErr === 1 ? "1 answer isn't saved" : `${nErr} answers aren't saved`} – fix it above</span>
+    a.summary === "server" && nErr ? <span className="ac-savefail">{nErr === 1 ? "1 answer isn't saved" : `${nErr} answers aren't saved`} – fix it above</span>
     : a.save.state === "saving" ? <span>Saving…</span>
     : a.save.state === "failed" ? (
       <span className="ac-savefail">
@@ -726,20 +503,19 @@ export function AcademicScreen() {
         <button type="button" className="linkbtn ac-retry" onClick={() => update((d) => { d.academic.save = { state: "saving", at: d.academic.save.at }; })}>Retry</button>
       </span>
     )
-    : a.save.state === "offline" ? <span className="ac-offline">Offline – changes will save when you&apos;re back online</span>
     : a.save.at ? <span><CheckCircle size={12} weight="fill" className="ac-okic" /> All changes saved · {fmt.time(a.save.at)} IST</span>
     : <span>Your answers save automatically as you go</span>;
 
   return (
     <>
-      <Intro title="Academic details" sub="Enter your marks as they appear on your marksheet. Takes about 10 minutes." status={statusTag[0]} tone={statusTag[1]} />
+      <Intro title="Academic details" sub={completed ? "Edit any answer below, then save to update your application." : "Enter your marks as they appear on your marksheet. Takes about 10 minutes."} status={statusTag[0]} tone={statusTag[1]} />
       <ErrorSummary />
-      {completed && a.dirty && (
+      {completed && a.dirty && !isEdit && (
         <Notice tone="amber" title="You have unsaved changes">
-          Save changes to update your application, or discard them to keep what you last saved{a.save.at ? ` (${fmt.dt(a.save.at)} IST)` : ""}.
+          Save changes to update your application, or discard them to keep what you last saved.
         </Notice>
       )}
-      <div className="hint"><Info size={18} /> Use photos or PDFs under 5 MB. Clear phone photos are fine.</div>
+      {!completed && <KeepReady />}
       {!completed && (
         <div className="proto-fill" role="group" aria-label="Prototype control">
           <span>Prototype only</span>
@@ -748,13 +524,12 @@ export function AcademicScreen() {
       )}
       {CLASSES.map((cid) => <ClassCard key={cid} cid={cid} />)}
       <EntranceCard />
-      {a.summary === "server" && Object.keys(a.errors).length > 0 && (
+      {a.summary === "server" && nErr > 0 && (
         <div className="notice t-red ac-bottom-err" role="status">
           <i className="dot" />
-          <div><b>Some answers need fixing.</b><p>Check the highlighted field above, then save again.</p></div>
+          <div><b>Some answers need fixing.</b><p>Check the highlighted field above, then continue again.</p></div>
         </div>
       )}
-      <PreviewModal />
       {a.guard && (
         <div className="scrim" onClick={() => update((d) => { d.academic.guard = false; })}>
           <div className="modal ac-guard" role="dialog" aria-modal aria-labelledby="ac-guard-t" onClick={(e) => e.stopPropagation()}>
@@ -763,26 +538,41 @@ export function AcademicScreen() {
             <div className="row ac-guard-act">
               <Btn kind="ghost" onClick={() => update((d) => { d.academic.guard = false; })}>Stay</Btn>
               <Btn kind="secondary" onClick={() => { discard(true); proceed(); }}>Leave without saving</Btn>
-              <Btn onClick={() => { if (saveChanges()) proceed(); }}>Save and leave</Btn>
+              <Btn autoFocus onClick={() => { if (commit()) proceed(); }}>Save and leave</Btn>
             </div>
           </div>
         </div>
       )}
-      {completed ? (
+      {a.confirmSave && !isEdit && (
+        <div className="scrim" onClick={() => update((d) => { d.academic.confirmSave = false; })}>
+          <div className="modal ac-guard" role="dialog" aria-modal aria-labelledby="ac-save-t" onClick={(e) => e.stopPropagation()}>
+            <h3 id="ac-save-t" style={{ fontSize: 18 }}>Save changes to Academic details?</h3>
+            <p className="muted" style={{ fontSize: 14 }}>Your application will be updated with these answers.</p>
+            <div className="row ac-guard-act">
+              <Btn kind="secondary" onClick={() => update((d) => { d.academic.confirmSave = false; })}>Cancel</Btn>
+              <Btn autoFocus onClick={saveConfirmed}>Save changes</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+      {isEdit ? (
+        <EditSaveBar section="academic" validate={checkEdit} />
+      ) : completed ? (
         a.dirty ? (
           <CtaBar title="You have unsaved changes" sub="Save to update your application">
             <Btn kind="secondary" onClick={() => discard()}>Discard</Btn>
-            <Btn onClick={saveChanges} disabled={uploading} title={uploading ? "Wait for uploads to finish" : undefined}>{uploading ? "Uploading…" : "Save changes"}</Btn>
+            <Btn onClick={askSave}>Save changes</Btn>
           </CtaBar>
         ) : (
           <CtaBar title="Academic details completed" sub={saveLine}>
-            <Btn kind="secondary" disabled title="Nothing to save yet">Save changes</Btn>
-            <Btn onClick={() => { update((d) => { d.ui.section = "extra"; }); document.querySelector(".content")?.scrollTo({ top: 0 }); }}>Next: Extracurriculars <ArrowRight size={14} /></Btn>
+            <Btn onClick={() => { update((d) => { d.ui.section = sectionsDone(d) === 3 ? "review" : "extra"; }); top(); }}>
+              {sectionsDone(s) === 3 ? "Back to review" : "Next: Extracurriculars"} <ArrowRight size={14} />
+            </Btn>
           </CtaBar>
         )
       ) : (
         <CtaBar title="Section 1 of 3 · Academic details" sub={saveLine}>
-          <Btn onClick={saveAndContinue} disabled={uploading} title={uploading ? "Wait for uploads to finish" : undefined}>{uploading ? "Uploading…" : "Save & continue"}</Btn>
+          <Btn onClick={cont}>Continue <ArrowRight size={14} /></Btn>
         </CtaBar>
       )}
     </>

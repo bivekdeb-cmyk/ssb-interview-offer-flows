@@ -2,6 +2,7 @@
 // Each area owns a slice file in lib/slices/* (types, initial values, helpers, scenarios, time jumps).
 // This file only composes them — add fields to YOUR slice file, not here.
 import { T0 } from "./core";
+import { PROGRAM } from "./program";
 import { InfoSlice, initInfo, infoStep } from "./slices/info";
 import { SsatSlice, initSsat, ssatStep } from "./slices/ssat";
 import { AcademicSlice, initAcademic } from "./slices/academic";
@@ -57,7 +58,7 @@ export function initialState(): State {
       email: "aarav.mehta@example.com",
       phone: "+91 98200 41123",
       appId: "SSB-BBA-26-10482",
-      program: "BBA",
+      program: PROGRAM.name,
       school: "Scaler School of Business",
       parent: { name: "Neha Mehta", phone: "+91 98200 55210" },
     },
@@ -90,7 +91,7 @@ export const sectionsDone = (s: State) => SECTIONS.filter((x) => s[x.id].status 
 export type StepId = "info" | "ssat" | "app" | "fee";
 export const STEP_TITLES: Record<StepId, string> = {
   info: "Attend an info session",
-  ssat: "Scholarship & Aptitude Test (SSAT)",
+  ssat: `${PROGRAM.test.full} (${PROGRAM.test.name})`,
   app: "Application form",
   fee: "Application fee",
 };

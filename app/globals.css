@@ -131,7 +131,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .t-blue { background: var(--blueBg); border-color: var(--blueL); color: var(--blue); }
 .t-dark { background: var(--dark); border-color: var(--dark); color: #fff; }
 .eyebrow { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gd); background: var(--tint); border: 1px solid var(--tl); border-radius: 4px; padding: 3px 8px; align-self: flex-start; }
-.notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: 6px; border: 1px solid; }
+.notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: 6px; border-width: 1px; border-style: solid; /* colour comes from the .t-* tone (shorthand here used to reset it to currentColor) */ }
 .notice .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; background: currentColor; }
 .notice b { display: block; font-size: 13px; }
 .notice p { font-size: 13px; color: #3a3a3a; }
@@ -140,7 +140,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .card .sub { color: var(--mut); font-size: 13px; margin-top: 2px; }
 .card.tint { background: var(--tint); border-color: var(--tl); }
 .card.dash { border-style: dashed; }
-.hero { border-radius: 12px; padding: 32px 36px; color: #fff; background: linear-gradient(172deg, #1f8c57 0%, #1b6a44 32%, #18382a 68%, #151917 100%); display: flex; flex-direction: column; gap: 24px; }
+.hero { border-radius: 12px; padding: 32px 36px; color: #fff; background: #187a4c; display: flex; flex-direction: column; gap: 24px; }
 .hero .when { font-size: 28px; font-weight: 600; line-height: 1.25; letter-spacing: -.2px; }
 .hero .lbl { font-size: 13px; opacity: .85; margin-bottom: 4px; }
 .hero .big { font-size: 44px; font-weight: 700; letter-spacing: -.5px; line-height: 1.1; }
@@ -161,7 +161,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .small { font-size: 12px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-weight: 500; font-size: 13px; }
-.field input, .field select, .field textarea { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: #fff; outline: none; }
+.field input, .field select, .field textarea { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background-color: #fff; outline: none; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--g); box-shadow: 0 0 0 3px #1d925b22; }
 .field.err input, .field.err select, .field.err textarea { border-color: var(--red); }
 .field .help { font-size: 12px; color: var(--m2); }
@@ -302,12 +302,20 @@ button.fnode:hover { border-color: var(--g); box-shadow: 0 2px 10px #1d925b1f; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1800px) {
+  /* keep the plain-text title; drop only the subtitle */
+  .topnav .brand small { display: none; }
+}
+@media (max-width: 1100px) {
   .topnav .brand div { display: none; }
 }
 @media (max-width: 1500px) {
   .topnav .tool .lbl { display: none; }
   /* the simulated clock is the main prototype control: keep its time visible on laptops */
   .topnav .tool.clock .lbl { display: inline; }
+  /* laptops: tighter rhythm so the walkthrough title isn't squeezed to a stub */
+  .topnav { gap: 10px; padding: 0 16px; }
+  .topnav .brand b { font-size: 13px; }
+  .pillnav a { padding: 7px 10px; }
 }
 @media (max-width: 1180px) {
   .topnav .tool.clock .lbl { display: none; }
@@ -442,7 +450,11 @@ button.fnode:hover { border-color: var(--g); box-shadow: 0 2px 10px #1d925b1f; }
 .hero .btn.outline-w { background: none; border-color: #ffffffcc; color: #fff; }
 .hero .btn.outline-w:hover:not(:disabled) { background: #ffffff14; }
 .hero .btn.ghost-w { padding-left: 8px; padding-right: 8px; }
-.hero .btn:disabled { opacity: .55; }
+.hero .btn:disabled { opacity: 1; cursor: not-allowed; }
+/* flat-green hero: disabled buttons stay legible (faded white, not washed-out grey) */
+.hero .btn.light:disabled { background: #ffffff2e; border-color: transparent; color: #ffffffc2; }
+.hero .btn.outline-w:disabled { border-color: #ffffff59; color: #ffffffc2; }
+.hero-ic { background: #ffffff24; }
 .hero .when + div { font-size: 18px; margin-top: 2px; }
 
 /* ======================================================================
@@ -572,3 +584,45 @@ button.fnode:hover { border-color: var(--g); box-shadow: 0 2px 10px #1d925b1f; }
 .ms-step.dq { border-color: #3b423e; }
 .ms-step.dq .ms-t { color: var(--ink); font-weight: 600; }
 @media (max-width: 640px) { .elig-row { grid-template-columns: 24px minmax(0, 1fr); } .elig-row .tag { grid-column: 2; justify-self: start; } }
+
+/* ---------- v2 gallery: compare callout + what changed ---------- */
+.v1-callout { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--tl); background: var(--tint); border-radius: 8px; color: var(--gd); font-size: 13px; text-decoration: none; }
+.v1-callout:hover { border-color: var(--g); }
+.v2-changes { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.v2-changes-hd { width: 100%; display: flex; align-items: center; gap: 8px; padding: 14px 18px; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; flex-wrap: wrap; }
+.v2-changes-hd > svg:first-child { color: var(--g); }
+.v2-changes-hd b { font-size: 15px; }
+.v2-caret { margin-left: auto; color: var(--m2); transition: transform .15s; }
+.v2-changes.open .v2-caret { transform: rotate(180deg); }
+/* 6 areas → an even 3 × 2 grid (2 cols on tablets, 1 on phones) instead of a lonely last row */
+.v2-changes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 28px; padding: 4px 18px 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+.v2-changes-grid h4 { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gd); margin-bottom: 6px; }
+.v2-changes-grid ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #3b423e; line-height: 1.45; }
+
+/* Backdrops always cover the whole viewport, even when rendered inside width-capped content. */
+.scrim, .fee-gw-scrim, .m-sheet-scrim, [class*="-scrim"] { position: fixed !important; inset: 0 !important; max-width: none !important; width: auto !important; margin: 0 !important; }
+
+/* Custom select chevron: native arrows are thin and hug the edge; use a clear 16px caret with breathing room. */
+select { -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256'%3E%3Cpath fill='none' stroke='%233d4a43' stroke-linecap='round' stroke-linejoin='round' stroke-width='24' d='M208 96l-80 80-80-80'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px 16px; padding-right: 42px !important; cursor: pointer; }
+select:hover:not(:disabled):not(:focus) { border-color: #b9c2bc; }
+.field.err select, .field.err select:hover { border-color: var(--red); }
+select:focus { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256'%3E%3Cpath fill='none' stroke='%231d925b' stroke-linecap='round' stroke-linejoin='round' stroke-width='24' d='M208 96l-80 80-80-80'/%3E%3C/svg%3E"); }
+select:disabled { cursor: not-allowed; opacity: .6; }
+select::-ms-expand { display: none; }
+@media (max-width: 1024px) { .v2-changes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .v2-changes-grid { grid-template-columns: minmax(0, 1fr); } }
+/* gallery card footer: "Open screen" left, route right (keeps the header to id + v2 tag on one line) */
+.gal-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.gal-foot .gal-open { margin-top: 0; }
+.gal-card .new-pill { margin-left: 0; }
+
+/* Keyboard focus: one consistent ring for every button/link (mouse clicks don't show it). */
+a:focus-visible, button:focus-visible, .btn:focus-visible, .seg button:focus-visible, [role="menuitem"]:focus-visible, summary:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; }
+.topnav a:focus-visible, .topnav button:focus-visible { outline-color: #6fd19f; }
+/* clock menu: header on one line */
+.pop.clock-pop { min-width: 320px; }
+/* All states panel: title + "Changed in v2" tag wrap cleanly */
+.panel .ec b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.panel .ec b .new-pill { margin-left: 0; }

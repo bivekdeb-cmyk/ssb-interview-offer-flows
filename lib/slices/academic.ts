@@ -1,34 +1,21 @@
 // AREA 4 · Academic details & uploads — owned by the academic agent.
 import type { Scenario, SectionStatus, State } from "../model";
-import { MIN, HOUR, DAY } from "../core";
+import { MIN, DAY } from "../core";
 import { finishSsat } from "./ssat";
 
 // ---------- types ----------
 export type ScoreType = "pct" | "cgpa";
 export type Score = { type: ScoreType; outOf: "10" | "4" | "5"; value: string };
-export type FileErr = "failed" | "protected";
-export type RejectReason = "too_large" | "wrong_type" | "empty";
 export type UploadFile = {
   id: string;
   name: string;
   bytes: number;
   mime: string;
-  status: "uploading" | "done" | "error";
-  progress: number;
-  error?: FileErr;
-  /** Upload attempts (simulated failures only happen on the first try). */
-  tries: number;
+  /** v2: uploads are a plain field — a picked file is simply attached. */
+  status: "done";
   at: number | null;
-  /** Image with a short side < 800px (62d hint). */
-  small?: boolean;
 };
-export type Upload = {
-  file: UploadFile | null;
-  /** Client-side rejection before upload (too large / wrong type / empty). */
-  rejected: { name: string; bytes: number; reason: RejectReason } | null;
-  confirmRemove: boolean;
-  removed: { file: UploadFile; at: number } | null;
-};
+export type Upload = { file: UploadFile | null };
 export type ClassId = "c10" | "c11" | "c12";
 export type ClassBlock = {
   score: Score;
@@ -61,13 +48,11 @@ export type AcademicSlice = AcademicData & {
   dirty: boolean;
   /** "Leave without saving?" dialog open (65a). */
   guard: boolean;
-  /** Class whose file preview is open (62c). */
-  preview: ClassId | null;
+  /** "Save changes to Academic details?" confirmation open (65b). */
+  confirmSave: boolean;
 };
 
 // ---------- constants ----------
-export const MAX_BYTES = 5 * 1024 * 1024;
-export const ACCEPT_EXT = ["pdf", "jpg", "jpeg", "png"];
 export const ACCEPT_ATTR = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 export const CLASS_TITLE: Record<ClassId, string> = { c10: "Class 10", c11: "Class 11", c12: "Class 12" };
 export const BOARDS = ["CBSE", "CISCE (ICSE / ISC)", "State board", "IB", "Cambridge (IGCSE / AS & A Level)", "NIOS", "Other"];
@@ -86,7 +71,7 @@ export const ENTRANCE: { id: EntranceId; label: string; help: string; min: numbe
 ];
 
 const emptyScore = (): Score => ({ type: "pct", outOf: "10", value: "" });
-const emptyUpload = (): Upload => ({ file: null, rejected: null, confirmRemove: false, removed: null });
+const emptyUpload = (): Upload => ({ file: null });
 const emptyClass = (): ClassBlock => ({ score: emptyScore(), board: "", state: "", boardOther: "", upload: emptyUpload(), status: "", examMonth: "", pre: emptyScore() });
 
 export const initAcademic = (): AcademicSlice => ({
@@ -101,7 +86,7 @@ export const initAcademic = (): AcademicSlice => ({
   saved: null,
   dirty: false,
   guard: false,
-  preview: null,
+  confirmSave: false,
 });
 
 // ---------- formatting ----------
@@ -185,10 +170,7 @@ export function validate(a: AcademicData): Record<string, string> {
     if (!c.board) e[`${id}.board`] = `Choose your ${who} board.`;
     if (c.board === "State board" && !c.state) e[`${id}.state`] = "Choose your state.";
     if (c.board === "Other" && !c.boardOther.trim()) e[`${id}.boardOther`] = "Enter the name of your board.";
-    const f = c.upload.file;
-    if (f?.status === "uploading") e[`${id}.file`] = "Wait for this upload to finish.";
-    else if (f?.status === "error") e[`${id}.file`] = f.error === "protected" ? "This PDF is password-protected. Replace it with an unlocked file." : "This upload failed. Retry or remove it.";
-    else if (!f && fileRequired(a, id)) e[`${id}.file`] = `Upload your ${who} marksheet.`;
+    if (!c.upload.file && fileRequired(a, id)) e[`${id}.file`] = `Upload your ${who} marksheet.`;
   });
   ENTRANCE.forEach((x) => {
     const m = entranceError(x.id, a.entrance[x.id]);
@@ -206,22 +188,21 @@ export function errLabel(key: string): string {
   return `${who} ${map[f] ?? f}`;
 }
 
-export const anyUploading = (a: AcademicData) => (Object.values(a.cls) as ClassBlock[]).some((c) => c.upload.file?.status === "uploading");
 export const dataOf = (a: AcademicSlice): AcademicData => JSON.parse(JSON.stringify({ cls: a.cls, entrance: a.entrance }));
 
 // ---------- fixtures / helpers for other areas ----------
 let fid = 0;
 export const newFileId = () => `f${Date.now().toString(36)}${(fid++).toString(36)}`;
-export function doneFile(name: string, bytes: number, at: number | null, extra: Partial<UploadFile> = {}): UploadFile {
+export function doneFile(name: string, bytes: number, at: number | null): UploadFile {
   const e = ext(name);
-  return { id: `fx-${name}`, name, bytes, mime: e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : "image/jpeg", status: "done", progress: 100, tries: 1, at, ...extra };
+  return { id: `fx-${name}`, name, bytes, mime: e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : "image/jpeg", status: "done", at };
 }
 
 /** Fills realistic, complete academic details (used by other areas' scenarios). */
 export function fillAcademic(s: State) {
   const a = s.academic;
   const t = s.now - 2 * DAY;
-  const cls = (v: string, file: UploadFile | null): ClassBlock => ({ ...emptyClass(), score: { type: "pct", outOf: "10", value: v }, board: "CBSE", upload: { ...emptyUpload(), file } });
+  const cls = (v: string, file: UploadFile | null): ClassBlock => ({ ...emptyClass(), score: { type: "pct", outOf: "10", value: v }, board: "CBSE", upload: { file } });
   a.cls.c10 = cls("94.2", doneFile("class10_marksheet.pdf", 1_258_291, t));
   a.cls.c11 = cls("91.6", doneFile("class11_marksheet.pdf", 1_003_520, t));
   a.cls.c12 = { ...cls("92.8", doneFile("class12_marksheet.pdf", 1_468_006, t)), status: "out" };
@@ -256,9 +237,10 @@ function pdf62(s: State) {
   a.cls.c12.upload.file = null;
   a.save = { state: "saved", at: s.now - 2 * MIN };
 }
+const edited = (s: State) => { base(s); finishAcademic(s); s.academic.cls.c12.score.value = "93.4"; s.academic.dirty = true; };
 
 export const ACADEMIC_SCENARIOS: Scenario[] = [
-  { id: "60", group: G, title: "Academic details: empty (first section)", rule: "Score type + score, board and marksheet per class; Class 10 marksheet required; entrance scores optional and collapsed", route: "/application", build: base },
+  { id: "60", group: G, title: "Academic details: empty (first section)", rule: "v2: separate page with Back to dashboard, 'You've qualified the test' banner, 'Keep these ready' from the program config; no application ID, no deadline, no upload hints", route: "/application", build: base },
   {
     id: "60a", group: G, added: true, title: "Autosave couldn't save", rule: "Answers autosave on change; a failed save shows 'Couldn't save – Retry' in the CTA bar", route: "/application",
     build: (s) => {
@@ -284,7 +266,7 @@ export const ACADEMIC_SCENARIOS: Scenario[] = [
     },
   },
   {
-    id: "61", group: G, title: "Save & continue with blanks", rule: "Error summary at the top (linked to each field) + field-specific messages; draft kept, section stays In progress", route: "/application",
+    id: "61", group: G, title: "Continue with blanks", rule: "v2: single 'Continue' (autosave implied, no 'Save & continue'). Error summary at the top linked to each field; draft kept, section stays In progress", route: "/application",
     build: (s) => {
       base(s);
       const a = s.academic;
@@ -294,20 +276,7 @@ export const ACADEMIC_SCENARIOS: Scenario[] = [
       a.save = { state: "saved", at: s.now - MIN };
     },
   },
-  { id: "62", group: G, title: "Filled, uploaded marksheets", rule: "File row shows name · size · upload time with View / Replace / Remove", route: "/application", build: pdf62 },
-  {
-    id: "62a", group: G, added: true, title: "Uploading a marksheet", rule: "Progress bar with % and Cancel; Save & continue is disabled until uploads finish", route: "/application",
-    build: (s) => {
-      pdf62(s);
-      s.academic.cls.c12.upload.file = { ...doneFile("class12_marksheet.pdf", 1_468_006, null), id: "fx-up", status: "uploading", progress: 38, tries: 1 };
-    },
-  },
-  { id: "62b", group: G, added: true, title: "Remove file confirm", rule: "Inline confirm in the file row; after removing, Undo stays available for a few seconds", route: "/application", build: (s) => { pdf62(s); s.academic.cls.c10.upload.confirmRemove = true; } },
-  { id: "62c", group: G, added: true, title: "Preview a marksheet", rule: "View opens the file in a dialog with Replace and Close", route: "/application", build: (s) => { pdf62(s); s.academic.preview = "c10"; } },
-  {
-    id: "62d", group: G, added: true, title: "Image quality hint", rule: "Photos under 800px on the short side get an amber 'may be hard to read' hint; doesn't block saving", route: "/application",
-    build: (s) => { pdf62(s); s.academic.cls.c11.upload.file = doneFile("IMG_2041.jpg", 186_000, s.now - 3 * MIN, { small: true }); },
-  },
+  { id: "62", group: G, title: "Filled, uploaded marksheets", rule: "v2: plain upload field: an uploaded file shows as a chip with Remove; no progress, preview, hints or upload error states", route: "/application", build: pdf62 },
   {
     id: "63", group: G, title: "Server rejects an answer", rule: "Server error mapped to friendly copy on the field + summary at the top + banner by the CTA (fallback; client checks normally catch it)", route: "/application",
     build: (s) => {
@@ -318,46 +287,10 @@ export const ACADEMIC_SCENARIOS: Scenario[] = [
       a.summary = "server";
     },
   },
-  {
-    id: "64", group: G, title: "Uploads: too large, wrong format, upload failed", rule: "Type and size (5 MB) checked before upload; failed uploads offer Retry / Remove. Tip: name a file '…fail…' to simulate a failure", route: "/application",
-    build: (s) => {
-      base(s);
-      const a = s.academic;
-      a.status = "in_progress";
-      a.cls.c10.upload.rejected = { name: "too-large-marksheet.pdf", bytes: 6.2 * 1024 * 1024, reason: "too_large" };
-      a.cls.c11.upload.rejected = { name: "marksheet.txt", bytes: 2_400, reason: "wrong_type" };
-      a.cls.c12.status = "out";
-      a.cls.c12.upload.file = { ...doneFile("marksheet.pdf", 1_310_720, null), id: "fx-fail", status: "error", error: "failed", progress: 60, tries: 1 };
-      a.save = { state: "saved", at: s.now - MIN };
-    },
-  },
-  {
-    id: "64a", group: G, added: true, title: "Password-protected PDF", rule: "Unreadable / locked PDFs are flagged after upload with a Replace action. Tip: name a file '…password…' to simulate", route: "/application",
-    build: (s) => { pdf62(s); s.academic.cls.c10.upload.file = { ...doneFile("class10_marksheet_locked.pdf", 842_000, null), status: "error", error: "protected" }; },
-  },
-  { id: "65", group: G, title: "Completed, editable (Save changes)", rule: "Save changes is disabled until something changes; 'Next: Extracurriculars' when nothing has changed", route: "/application", build: (s) => { base(s); finishAcademic(s); } },
-  {
-    id: "65a", group: G, added: true, title: "Unsaved changes guard", rule: "Leaving with unsaved edits asks: Save and leave / Leave without saving / Stay", route: "/application",
-    build: (s) => { base(s); finishAcademic(s); s.academic.cls.c12.score.value = "93.4"; s.academic.dirty = true; s.academic.guard = true; },
-  },
-  {
-    id: "65b", group: G, added: true, title: "Save success", rule: "Save changes validates, saves and confirms with a toast", route: "/application",
-    build: (s) => { base(s); finishAcademic(s); s.academic.cls.c12.score.value = "93.4"; s.academic.saved = dataOf(s.academic); s.academic.save = { state: "saved", at: s.now }; s.ui.toast = { text: "Academic details saved." }; },
-  },
-  {
-    id: "65c", group: G, added: true, title: "Edited, unsaved changes", rule: "Unsaved-changes notice; Save changes + Discard in the CTA bar", route: "/application",
-    build: (s) => { base(s); finishAcademic(s); s.academic.cls.c12.score.value = "93.4"; s.academic.dirty = true; },
-  },
-  {
-    id: "65d", group: G, added: true, title: "Read-only after submission", rule: "Once the application is submitted, answers show as text with view-only files", route: "/application",
-    build: (s) => {
-      base(s);
-      finishAcademic(s);
-      s.extra.status = "completed";
-      s.video.status = "completed";
-      s.app.submitted = true;
-      s.app.submittedAt = s.now - 5 * HOUR;
-    },
-  },
-  { id: "m05", group: "Mobile", title: "Mobile: application, academic details", rule: "View with the Mobile toggle · one column, 'Choose a file' + 'Take photo', sticky full-width CTA", route: "/application", build: base },
+  { id: "65", group: G, title: "Completed, editable", rule: "v2: 'Keep these ready' hidden once done; Save changes is disabled until something changes; 'Next: Extracurriculars' when nothing has changed", route: "/application", build: (s) => { base(s); finishAcademic(s); } },
+  { id: "65a", group: G, added: true, title: "Unsaved changes guard", rule: "Leaving with unsaved edits asks: Save and leave / Leave without saving / Stay", route: "/application", build: (s) => { edited(s); s.academic.guard = true; } },
+  { id: "65b", group: G, added: true, title: "Save changes confirmation", rule: "v2: Save changes asks 'Save changes to Academic details?' in a modal; confirming saves, toasts 'Changes saved' and returns to the review if every section is done", route: "/application", build: (s) => { edited(s); s.academic.confirmSave = true; } },
+  { id: "65c", group: G, added: true, title: "Edited, unsaved changes", rule: "Unsaved-changes notice; Save changes + Discard in the CTA bar", route: "/application", build: edited },
+  { id: "m05", group: "Mobile", title: "Mobile: application, academic details", rule: "v2: View with the Mobile toggle · visible 'Back to dashboard' link above the form, qualified banner, one column, plain upload field, sticky full-width Continue", route: "/application", build: base },
+  { id: "m05a", group: "Mobile", added: true, title: "Mobile: uploaded marksheets", rule: "v2: View with the Mobile toggle · file chips with Remove", route: "/application", build: pdf62 },
 ];

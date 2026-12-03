@@ -130,5 +130,28 @@ button.nav-profile:hover, button.nav-profile[aria-expanded="true"] { border-colo
 .itabs b { font: 700 11px/1 -apple-system, system-ui, sans-serif; }
 .ihome { align-self: center; width: 140px; height: 5px; border-radius: 3px; background: #000; margin: 6px 0 2px; }
 
-/* v2 variant label */
-.vtag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:99px; background:#fff4d6; color:#8a5a00; font-size:10.5px; font-weight:700; letter-spacing:.02em; vertical-align:2px; }
+
+/* ---------- v2: Talk to us dropdown + menu labels ---------- */
+.talk-pop { width: 300px; }
+.talk-pop a.acct-item { text-decoration: none; }
+.acct-item svg { flex-shrink: 0; }
+.talk-pop .acct-who { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.m-sheet .m-lbl { margin: 8px 0 -4px; }
+.m-sheet a.m-item { text-decoration: none; color: inherit; }
+@media (max-width: 640px) {
+  /* menu sheet: tighter gap between the programme card and the progress list; labels share one left edge */
+  .m-sheet .side-sec { margin: 0 0 4px !important; }
+  .m-sheet .side-head { padding: 16px 0 0; }
+  .m-sheet .side-sec .lbl, .m-sheet .side-head .lbl { padding-left: 0; }
+}
+/* step needing attention (e.g. Payment failed): amber subtitle, same on the current step */
+.tl-step.warn .tl-txt span, .lead-side .tl-step.on.warn .tl-txt span, .m-sheet .tl-step.warn .tl-txt span { color: var(--amb); font-weight: 600; }
+/* phone preview: true-size device (402 × 874 screen) scaled to fit; see Phone() in shell.tsx */
+.phone-wrap { height: auto; max-height: none; }
+.iphone-fit { position: relative; flex-shrink: 0; }
+.iphone-fit > .iphone { position: absolute; left: 0; top: 0; width: 426px; height: 898px; max-height: none; aspect-ratio: auto; flex: none; transform-origin: 0 0; }
+@media (max-width: 640px) {
+  /* shared Modal: thumb-sized full-width action, like the mobile CTA bar */
+  .modal { padding: 20px; }
+  .modal > .row:last-child .btn { flex: 1; justify-content: center; min-height: 44px; }
+}

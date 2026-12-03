@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { SCENARIOS } from "@/lib/scenarios";
@@ -25,6 +25,9 @@ function useScrollbarSync() {
     return () => { ro.disconnect(); window.removeEventListener("resize", sync); };
   });
 }
+
+const PHONE_W = 426;
+const PHONE_H = 898;
 
 /** 390×844 phone frame that runs the same app at a real mobile viewport. */
 function Phone() {
@@ -64,9 +67,28 @@ function Phone() {
   const time = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: false }).format(s.now);
   const host = "admissions.scaler.com";
   const url = `${host}/ug${path === "/" ? "" : path}`;
+  // Render the phone at its true size (402pt-wide viewport) and scale the whole device down to fit,
+  // so the page inside always lays out at a real phone width instead of a squeezed one.
+  const wrap = React.useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const el = wrap.current?.parentElement;
+    if (!el) return;
+    const fit = () => {
+      const cs = getComputedStyle(el);
+      const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 32; // caption
+      const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      setK(Math.max(0.5, Math.min(1, h / PHONE_H, w / PHONE_W)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="phone-wrap">
-      <div className="iphone" aria-label="iPhone 17 Pro preview">
+    <div className="phone-wrap" ref={wrap}>
+      <div className="iphone-fit" style={{ width: PHONE_W * k, height: PHONE_H * k }}>
+      <div className="iphone" aria-label="iPhone 17 Pro preview" style={{ transform: `scale(${k})` }}>
         <span className="ib ib-action" /><span className="ib ib-volup" /><span className="ib ib-voldn" /><span className="ib ib-power" /><span className="ib ib-cam" />
         <div className="iscreen">
           <div className="istatus" aria-hidden>
@@ -98,6 +120,7 @@ function Phone() {
             <span className="ihome" />
           </div>
         </div>
+      </div>
       </div>
       <div className="phone-cap">iPhone 17 Pro · Safari · 402 × 874</div>
     </div>
