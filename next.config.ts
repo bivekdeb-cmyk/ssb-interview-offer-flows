@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
       { source: "/ug-admissions", destination: "/ug-admissions/index.html" },
       { source: "/ug-admissions/dashboard", destination: "/ug-admissions/dashboard.html" },
       { source: "/ug-admissions/application", destination: "/ug-admissions/application.html" },
+      { source: "/ug-admissions-v2", destination: "/ug-admissions-v2/index.html" },
+      { source: "/ug-admissions-v2/dashboard", destination: "/ug-admissions-v2/dashboard.html" },
+      { source: "/ug-admissions-v2/application", destination: "/ug-admissions-v2/application.html" },
     ];
   },
 };
