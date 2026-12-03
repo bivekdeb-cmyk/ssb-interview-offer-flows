@@ -161,7 +161,7 @@ export function Panel() {
                   >
                     <span className="id">{x.id}</span>
                     <div>
-                      <b>{x.title}{x.rule.startsWith("v2:") && <span className="new-pill">Changed in v2</span>}</b>
+                      <b>{x.title}{/^v2(\.1)?:/.test(x.rule) && <span className="new-pill">Changed in v2</span>}</b>
                       <span>{x.rule.replace(/^v2:\s*/, "")}</span>
                     </div>
                   </button>

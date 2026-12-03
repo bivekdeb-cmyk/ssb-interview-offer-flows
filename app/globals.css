@@ -626,3 +626,6 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .seg button:focus-vis
 /* All states panel: title + "Changed in v2" tag wrap cleanly */
 .panel .ec b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .panel .ec b .new-pill { margin-left: 0; }
+.v2-changes-grid .v2-dec { grid-column: 1 / -1; background: var(--tint); border: 1px solid #cfe3d6; border-radius: 10px; padding: 14px 16px; }
+.v2-changes-grid .v2-dec ul { columns: 2; column-gap: 28px; }
+@media (max-width: 1024px) { .v2-changes-grid .v2-dec ul { columns: 1; } }

@@ -12,27 +12,33 @@ const VIEW: Record<Scenario["route"], [string, React.ReactNode]> = {
 };
 
 type F = "all" | "v2" | Scenario["route"];
-const isV2 = (x: Scenario) => x.rule.startsWith("v2:");
-const ruleText = (x: Scenario) => x.rule.replace(/^v2:\s*/, "");
+const isV2 = (x: Scenario) => /^v2(\.1)?:/.test(x.rule);
+const ruleText = (x: Scenario) => x.rule.replace(/^v2(\.1)?:\s*/, "");
 
 /** Summary of the design-review decisions (Ajay × Suryam), by area. */
 const CHANGES: [string, string[]][] = [
+  ["Business decisions (round 2)", [
+    "Info session stays a hard requirement (attend + minimum attendance) until at least end of December",
+    "Left before the minimum attendance → book another slot, same as a missed session",
+    "Test deadline: 7 days from the info session · after it, pay ₹200 once to extend by 7 days, then counsellor",
+    "No test retake (same as SSB PGP)",
+  ]],
   ["Everywhere", [
     "Multi-program: copy and per-program content come from one config, no program name hardcoded",
     "Top bar: “Talk to us” menu with Request a callback, Call, WhatsApp, Email · profile menu has Settings and Log out",
     "Sidebar: progress only (no brochure, no Application ID)",
-    "No deadlines or countdowns for the test or the application",
+    "No deadline on the application · the test has a 7-day deadline (business decision)",
   ]],
   ["Info session", [
     "Format line shown once (Online · Drona · 30 min · English) · sessions run on Drona, no Zoom IDs",
-    "Next 2–3 slots only, time most prominent · no seats left / slot filled",
+    "Next 2 slots, “Show more slots” up to 5 · time most prominent · no seats left / slot filled",
     "Brochure moves to the banner · no host info before booking",
     "Booked: countdown card, Join and Copy link disabled until 15 min before",
     "Reschedule without a cap, with a confirm step · missed session reopens slots · no recordings",
     "Attended / joined / confirming screens removed: the applicant moves on automatically",
   ]],
   ["Test", [
-    "Duration, window and status only · “Before you start” HireTest instructions",
+    "Duration, 7-day window and status · “Before you start” HireTest instructions",
     "Start test opens HireTest directly · practice test is a system-compatibility check",
     "Passed moves you to the application · failed shows Talk to counsellor (callback popup)",
   ]],
@@ -49,7 +55,7 @@ const CHANGES: [string, string[]][] = [
   ["Removed", [
     "Add to calendar, Share with parent, Reminders",
     "Payment cancelled, 100% coupon, coupon not for this program, expired coupon, ask a parent to pay",
-    "Test result pending, expired / reopened windows, retakes · upload error and read-only states",
+    "Test result pending, retakes · upload error and read-only states",
   ]],
 ];
 
@@ -100,7 +106,7 @@ export default function ScreensPage() {
         {open && (
           <div className="v2-changes-grid">
             {CHANGES.map(([area, list]) => (
-              <div key={area}>
+              <div key={area} className={area.startsWith("Business") ? "v2-dec" : undefined}>
                 <h4>{area}</h4>
                 <ul>{list.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>

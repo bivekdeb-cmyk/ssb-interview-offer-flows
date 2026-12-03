@@ -165,3 +165,18 @@
   .ss-modal > .row:last-child .btn { justify-content: center; }
 }
 .ss-mobile-only[hidden] { display: none !important; }
+
+/* v2.1: deadline + extension */
+.ss-kv-sub.amb { color: var(--amb); }
+.ss-kv-note { display: block; font-size: 12px; color: var(--m2); margin-top: 2px; }
+.ss-hero .lbl { margin-bottom: 2px; }
+.ss-left { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: #ffffff26; font-size: 13px; font-weight: 600; }
+.ss-left.urgent { background: var(--ambBg); color: var(--amb); }
+.ss-hero-meta { opacity: .9; margin-top: 10px; font-size: 14px; }
+.ss-done-ic.amb { background: var(--ambBg); border-color: var(--ambL); color: var(--amb); }
+.ss-aside { margin: -4px 0 0; }
+.ss-inline { font-size: inherit; display: inline; }
+@media (max-width: 640px) {
+  .ss-hero .when { font-size: 22px; }
+  .ss-hero-meta { font-size: 13px; }
+}

@@ -11,6 +11,8 @@ export const PROGRAM = {
   info: {
     format: ["Online", "Drona", "30 min", "English"],
     sessionName: "Info session",
+    /** v2.1: attending is required to unlock the test; a session counts only if the applicant stays at least this long. */
+    minAttendMin: 20,
     whatYoullGet: {
       title: "What you'll get",
       sub: "30 minutes with the admissions team, live and interactive.",
@@ -37,7 +39,13 @@ export const PROGRAM = {
     name: "SSAT",
     full: "Scaler Scholastic Aptitude Test",
     durationMin: 70,
-    window: "Anytime · 24×7",
+    window: "7 days from your info session",
+    /** v2.1: take the test within this many days of attending the info session (deadline = 11:59 PM IST on that day). */
+    deadlineDays: 7,
+    /** v2.1: one paid extension once the deadline passes; no second extension. */
+    extension: { fee: 200, days: 7, label: "Test deadline extension" },
+    /** v2.1: one attempt only, no retake. */
+    attempts: 1,
     sections: ["Quantitative aptitude", "Logical reasoning", "English"],
     beforeYouStart: [
       "Use a laptop or desktop; phones and tablets aren't supported",

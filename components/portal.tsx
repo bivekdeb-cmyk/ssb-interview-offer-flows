@@ -198,7 +198,7 @@ export function useItems(mode: "dashboard" | "application"): { label: string; it
         sub: x.sub,
         icon: STEP_ICON[x.id],
         // a step that needs attention (e.g. "Payment failed") gets an amber subtitle, not the green "current" one
-        warn: /failed/i.test(x.sub),
+        warn: /failed|passed|missed|left early|due soon/i.test(x.sub),
         state: x.state === "done" ? "done" : x.state === "locked" ? "locked" : x.state === "blocked" ? "blocked" : x.id === cur ? "on" : "todo",
         onClick: () => update((d) => { d.ui.dashView = x.id; d.ui.menu = false; }),
       })),

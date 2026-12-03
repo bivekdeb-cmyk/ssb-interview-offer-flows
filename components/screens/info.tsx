@@ -1,10 +1,11 @@
 "use client";
 // AREA 1 · Info session screens (v2, post design review).
-// Before booking: format line once at the top, brochure on the banner, next 2–3 slots, what you'll get. No host.
+// Before booking: format line once at the top, brochure on the banner, next 2 slots (+ "Show more slots" up to 5), what you'll get. No host.
+// v2.1: attending is required to unlock the test (min attendance from PROGRAM.info); "left early" reopens slots like missed.
 // After booking: "Booked for <date, time IST>", session card (name, host, countdown, Join + Copy link), host, what to expect, before you join.
 import React, { useEffect } from "react";
 import {
-  ArrowRight, ArrowsClockwise, ArrowSquareOut, BookOpen, Briefcase, CalendarCheck, ChatsCircle, CheckCircle, CircleNotch, Clock, Copy,
+  ArrowRight, ArrowsClockwise, CaretDown, Info, ArrowSquareOut, BookOpen, Briefcase, CalendarCheck, ChatsCircle, CheckCircle, CircleNotch, Clock, Copy,
   CurrencyInr, DownloadSimple, Headset, LinkedinLogo, Sparkle, UserCircle, VideoCamera, Icon,
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
@@ -12,7 +13,7 @@ import { State, fmt, MIN, at, DAY } from "@/lib/model";
 import { PROGRAM } from "@/lib/program";
 import { Avatar, Btn, Card, Intro, Notice, Tag, Illus } from "@/components/ui";
 import { CtaBar, Countdown, copyText, talkToCounsellor } from "@/components/portal";
-import { InfoSlot, infoPhase, infoSlot, bookedSlot, slotEnd, visibleSlots, canReschedule, bookInfo, infoShort, LINK_MIN } from "@/lib/slices/info";
+import { InfoSlot, infoPhase, infoSlot, bookedSlot, slotEnd, visibleSlots, canReschedule, bookInfo, markInfoJoined, infoShort, LINK_MIN, SHOW_SLOTS, MIN_ATTEND } from "@/lib/slices/info";
 
 const INFO = PROGRAM.info;
 const FORMAT = INFO.format.join(" · ");
@@ -41,6 +42,7 @@ export function InfoScreen() {
   if (p === "done") return <Attended />;
   if (p === "pick") return <Pick mode="new" />;
   if (p === "missed") return <Pick mode="missed" />;
+  if (p === "short") return <Pick mode="short" />;
   if (s.info.picking && canReschedule(s)) return <Pick mode="switch" />;
   return <Booked />;
 }
@@ -62,6 +64,14 @@ function BrochureBanner() {
       <Btn kind="secondary" onClick={() => update(brochure)}><DownloadSimple size={16} /> Download brochure</Btn>
     </section>
   );
+}
+
+/** One calm line: attending (and staying long enough) is what unlocks the test. */
+function requirement(durMin = 30) {
+  return `Attending is required to unlock the ${PROGRAM.test.name}. Stay for at least ${MIN_ATTEND} of the ${durMin} minutes.`;
+}
+function Requirement({ durMin }: { durMin?: number }) {
+  return <p className="is-req"><Info size={16} aria-hidden /> <span>{requirement(durMin)}</span></p>;
 }
 
 function SlotCard({ x }: { x: InfoSlot }) {
@@ -154,14 +164,19 @@ function RescheduleDialog() {
 // ======================================================================
 // Before booking: pick a slot (also rescheduling and "missed → book again")
 // ======================================================================
-function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
+function Pick({ mode }: { mode: "new" | "switch" | "missed" | "short" }) {
   const { s, update } = useStore();
   const I = s.info;
   const cur = bookedSlot(s);
-  const shown = visibleSlots(s);
+  const avail = visibleSlots(s);
   const sel = infoSlot(s, I.sel);
-  const selOk = !!sel && shown.includes(sel);
-  const none = shown.length === 0;
+  const selOk = !!sel && avail.includes(sel);
+  // Keep a selected slot visible even if the list is collapsed.
+  const open = !!I.showMore || avail.findIndex((x) => x.id === I.sel) >= SHOW_SLOTS;
+  const shown = open ? avail : avail.slice(0, SHOW_SLOTS);
+  const more = avail.length - shown.length;
+  const none = avail.length === 0;
+  const again = mode === "missed" || mode === "short";
 
   // Simulate the booking request.
   useEffect(() => {
@@ -178,10 +193,15 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
       <Intro
         title={mode === "switch" ? "Reschedule your info session" : "Attend an info session"}
         sub={FORMAT}
-        status={mode === "switch" ? "Rescheduling" : mode === "missed" ? "Action needed" : "Book a slot"}
+        status={mode === "switch" ? "Rescheduling" : again ? "Action needed" : "Book a slot"}
         tone={mode === "switch" ? "gray" : "amber"}
       />
       {mode === "missed" && <Notice tone="amber" title="You missed your info session. Please book another slot." />}
+      {mode === "short" && (
+        <Notice tone="amber" title={`You left before the minimum attendance (${MIN_ATTEND}\u00a0min). Book another slot to continue.`}>
+          {cur && I.stayedMin != null ? `You stayed ${I.stayedMin} of ${cur.durMin} minutes on ${fmt.date(cur.start)}. ` : ""}The {PROGRAM.test.name} unlocks once you attend a session.
+        </Notice>
+      )}
       {mode === "switch" && cur && (
         <Notice tone="gray" title={`Currently booked for ${infoShort(cur.start)}`}>Pick a new slot below. Your current slot stays booked until you do.</Notice>
       )}
@@ -198,9 +218,15 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
         </section>
       ) : (
         <Card title={mode === "switch" ? "Pick a new slot" : "Choose a slot"} sub="All times in IST">
-          <div className="is-slots" role="radiogroup" aria-label="Info session slots">
+          <div className={`is-slots${shown.length > SHOW_SLOTS ? " is-slots-more" : ""}`} id="is-slots" role="radiogroup" aria-label="Info session slots">
             {shown.map((x) => <SlotCard key={x.id} x={x} />)}
           </div>
+          {more > 0 && (
+            <button type="button" className="is-more" aria-expanded={false} aria-controls="is-slots" onClick={() => update((d) => { d.info.showMore = true; })}>
+              Show more slots <span className="is-more-n">{more} more</span> <CaretDown size={14} />
+            </button>
+          )}
+          <Requirement durMin={avail[0]?.durMin} />
         </Card>
       )}
 
@@ -208,7 +234,7 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
 
       <CtaBar
         title={mode === "switch" ? "Reschedule your info session" : "Attend an info session"}
-        sub={selOk ? infoShort(sel!.start) : none ? "No slots available" : "Pick a slot"}
+        sub={selOk ? infoShort(sel!.start) : none ? "No slots available" : again ? "Book another slot to continue" : "Pick a slot"}
       >
         {mode === "switch" && <Btn kind="ghost" onClick={keep}>Keep my slot</Btn>}
         {none ? (
@@ -228,7 +254,7 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
 // ======================================================================
 function joinAction(d: State) {
   if (!d.info.booked) return;
-  d.info.joined = true;
+  markInfoJoined(d);
   d.ui.modal = { title: "Opening Drona in a new tab…", body: [d.info.booked.joinLink, `Join as ${d.student.name}; your attendance is recorded automatically.`] };
 }
 
@@ -277,6 +303,8 @@ function Booked() {
   const resched = () => update((d) => { d.info.confirm = true; });
   const copy = () => { copyText(I.booked!.joinLink).then((ok) => update((d) => { d.ui.toast = { text: ok ? "Join link copied" : d.info.booked!.joinLink }; })); };
   const ago = Math.max(1, Math.floor((s.now - b.start) / MIN));
+  const left = Math.floor((slotEnd(b) - s.now) / MIN);
+  const stayUntil = `${fmt.time(Math.max(s.now, b.start) + MIN_ATTEND * MIN)} IST`;
 
   return (
     <>
@@ -319,10 +347,13 @@ function Booked() {
         </div>
         <div className="note">
           {live
-            ? <>Started {ago} min ago. You can still join.</>
+            ? left >= MIN_ATTEND
+              ? <>Started {ago} min ago. Join now and stay until at least {stayUntil} for it to count.</>
+              : <>Started {ago} min ago. With {left} min left, this session can&apos;t meet the {MIN_ATTEND}-minute minimum. You can still listen in, then book another slot.</>
             : joinable
               ? <>You can join now. Join as <b>{s.student.name}</b> so your attendance is recorded.</>
               : <>Join and Copy link open at {opensAt}, 15 minutes before the start.</>}
+          {!live && <span className="is-hero-req"><Info size={16} aria-hidden /> {requirement(b.durMin)}</span>}
         </div>
       </section>
 
