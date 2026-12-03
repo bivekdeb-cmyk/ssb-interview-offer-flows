@@ -73,19 +73,19 @@ export function TopNav() {
         </button>
       </div>
       <div style={{ position: "relative" }}>
-        <button className={`tool${clock ? " on" : ""}`} onClick={() => setClock(!clock)} aria-expanded={clock}>
+        <button className={`tool clock${clock ? " on" : ""}`} onClick={() => setClock(!clock)} aria-expanded={clock} aria-label={`Prototype clock: ${fmt.dt(s.now)} IST. Jump in time`} title={`Simulated time: ${fmt.dt(s.now)} IST`}>
           <Clock size={16} /> <span className="lbl">{fmt.dt(s.now)}</span> <CaretDown size={12} />
         </button>
         {clock && (
           <div className="pop" onMouseLeave={() => setClock(false)}>
-            <div className="hd">Simulated time</div>
+            <div className="hd">Simulated time · {fmt.dt(s.now)} IST</div>
             {JUMPS.filter((j) => j.when(s)).map((j) => (
               <button key={j.id} onClick={() => tj(j.id)}>{j.label}</button>
             ))}
           </div>
         )}
       </div>
-      <button className={`tool toggle${panel ? " on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel}>
+      <button className={`tool toggle${panel ? " on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel} aria-label="All states panel" title="All states panel">
         <span className="sw" /> <span className="lbl">All states</span>
       </button>
       <button className="tool" onClick={reset} title="Reset demo"><ArrowCounterClockwise size={16} /></button>

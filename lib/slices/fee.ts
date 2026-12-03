@@ -185,7 +185,7 @@ export const FEE_SCENARIOS: Scenario[] = [
   { id: "51", group: G_PAGE, title: "Server error, with Retry", rule: "Inside the shell; progress is safe; Try again shows the skeleton, then loads", route: "/dashboard",
     build: (s) => { partial(s, 1); s.page = "error_server"; } },
   { id: "52", group: G_PAGE, title: "Step not available yet", rule: "Opened the form before the SSAT (e.g. a bookmark); names the blocking step", route: "/application",
-    build: (s) => { finishInfo(s); s.ssat.windowEnd = s.now + 7 * DAY; s.page = "error_unavailable"; } },
+    build: (s) => { finishInfo(s); s.ssat.windowEnd = at(7, 23, 59); s.page = "error_unavailable"; } },
   { id: "53", group: G_PAGE, title: "Server message (no retry)", rule: "Admissions message, not a fake 'load error'; counsellor Call / WhatsApp", route: "/dashboard",
     build: (s) => { partial(s, 1); s.page = "error_message"; } },
 

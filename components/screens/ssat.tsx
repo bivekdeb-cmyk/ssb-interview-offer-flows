@@ -282,12 +282,12 @@ function Expired() {
         {t.request && <Notice tone="green" title="Request sent">We&apos;ll reply on WhatsApp and email within 24 hours. Reason: {t.request.reason.toLowerCase()}.</Notice>}
         <div className="row">
           {!again && !t.request && <Btn onClick={req}>Request a new window</Btn>}
-          <Btn kind={again || t.request ? "primary" : "secondary"} onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to a counsellor</Btn>
+          <Btn kind={again || t.request ? "primary" : "secondary"} onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>
         </div>
       </IllusCard>
       <Details status="Not taken · window closed" />
       <CtaBar title={TITLE} sub={t.request ? `New window requested · ${when(t.request.at)}` : `Window closed ${dShort(t.windowEnd!)}`}>
-        {!again && !t.request ? <Btn onClick={req}>Request a new window</Btn> : <Btn kind="secondary" onClick={() => update(talkToCounsellor)}>Talk to a counsellor</Btn>}
+        {!again && !t.request ? <Btn onClick={req}>Request a new window</Btn> : <Btn kind="secondary" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>}
       </CtaBar>
     </>
   );
@@ -639,6 +639,7 @@ export function AllDoneScreen() {
   const paidAt = s.fee.paidAt ?? subAt;
   const first = firstName(s);
   const dl = (what: string) => update((d) => toast(d, `Downloading ${what}…`));
+  const toReview = () => update((d) => { d.ui.section = "review"; });
   const share = () => {
     const text = `I've completed my SSB BBA application. Application ID ${s.student.appId}.`;
     copyText(text).then((ok) => update((d) => toast(d, ok ? "Message copied — paste it into WhatsApp" : text)));
@@ -646,7 +647,7 @@ export function AllDoneScreen() {
 
   type Row = { t: string; d: React.ReactNode; state: "done" | "on" | "later" };
   const rows: Row[] = [
-    { t: "Info session", d: `Attended ${attendedAt ? dShort(attendedAt) : ""}${slot ? ` · ${slot.title}` : ""}`, state: "done" },
+    { t: "Info session", d: `Attended ${attendedAt ? dShort(attendedAt) : ""}${slot ? ` · with ${slot.host.name}` : ""}`, state: "done" },
     { t: "SSAT", d: band && t.score != null ? <>Qualified {t.resultAt ? dShort(t.resultAt) : ""} · {t.score}/100 · <b className="ss-g">{band.label}</b></> : `Submitted ${t.submittedAt ? dShort(t.submittedAt) : ""}`, state: "done" },
     { t: "Application", d: `Submitted ${dShort(subAt)} · academic details, extracurriculars, video essay`, state: "done" },
     { t: "Fee", d: `Paid ${fmt.money(paid)} on ${dShort(paidAt)}${disc ? ` · coupon ${s.fee.coupon.code} applied` : ""}`, state: "done" },
@@ -656,7 +657,7 @@ export function AllDoneScreen() {
 
   return (
     <>
-      <Intro title="You're all set" sub="You've finished every step that needs you for now. We'll be in touch about what comes next." status={later ? "Under review" : "Complete"} tone={later ? "blue" : "green"} />
+      <Intro title="You're all set" sub="You've finished every step that needs you for now. We'll be in touch about what comes next." status={later ? "Under review" : "Completed"} tone={later ? "blue" : "green"} />
 
       <section className="hero">
         <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
@@ -671,7 +672,7 @@ export function AllDoneScreen() {
           <div><div className="lbl">Programme</div>{s.student.program} · {s.student.school}</div>
         </div>
         <div className="row">
-          <Link className="btn light ss-a" href="/application"><Eye size={16} /> View submitted application</Link>
+          <Link className="btn light ss-a" href="/application" onClick={toReview}><Eye size={16} /> View submitted application</Link>
           <Btn kind="outline-w" onClick={share}><ShareNetwork size={16} /> Share with a parent</Btn>
         </div>
         <div className="note">A confirmation and your receipt were sent to {s.student.email}.</div>
@@ -710,7 +711,7 @@ export function AllDoneScreen() {
             <span className="ico"><Receipt size={18} /></span>
             <div>
               <b>Payment receipt · {fmt.money(paid)}</b>
-              <span>Txn ID {receipt} · {when(paidAt)}{disc ? ` · ${fmt.money(s.fee.amount)} − ${fmt.money(disc)} coupon (${s.fee.coupon.code})` : ""}</span>
+              <span>Receipt {receipt} · {when(paidAt)}{disc ? ` · ${fmt.money(s.fee.amount)} − ${fmt.money(disc)} coupon (${s.fee.coupon.code})` : ""}</span>
             </div>
             <Btn kind="secondary" sm onClick={() => dl(`receipt ${receipt}.pdf`)}><DownloadSimple size={16} /> Download receipt (PDF)</Btn>
           </div>
@@ -718,7 +719,7 @@ export function AllDoneScreen() {
             <span className="ico"><ClipboardText size={18} /></span>
             <div><b>Your application</b><span>Submitted {when(subAt)} · view only</span></div>
             <div className="row" style={{ gap: 4 }}>
-              <Link className="btn ghost sm ss-a" href="/application"><Eye size={16} /> View</Link>
+              <Link className="btn ghost sm ss-a" href="/application" onClick={toReview}><Eye size={16} /> View</Link>
               <Btn kind="ghost" sm onClick={() => dl("a copy of your application (PDF)")}><DownloadSimple size={16} /> Download a copy</Btn>
             </div>
           </div>

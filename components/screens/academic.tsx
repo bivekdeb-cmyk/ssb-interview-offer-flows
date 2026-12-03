@@ -10,7 +10,7 @@ import { fmt, sectionsDone, State } from "@/lib/model";
 import {
   AcademicSlice, ACCEPT_ATTR, ACCEPT_EXT, anyUploading, BOARDS, boardLabel, CLASS_TITLE, ClassBlock, ClassId, dataOf, ENTRANCE, EntranceId,
   entranceError, errLabel, EXAM_MONTHS, ext, fileRequired, fmtBytes, fmtScore, MAX_BYTES, newFileId, Score, scoreError, scoreSuggestion, STATES,
-  UploadFile, validate,
+  UploadFile, validate, fillAcademic,
 } from "@/lib/slices/academic";
 import { Btn, Card, Intro, KV, Notice, Tag } from "@/components/ui";
 import { CtaBar } from "@/components/portal";
@@ -195,7 +195,7 @@ function UploadField({ cid, readOnly }: { cid: ClassId; readOnly?: boolean }) {
                 </div>
               </>
             ) : (
-              <span>{fmtBytes(f.bytes)}{f.status === "done" && f.at ? ` · Uploaded ${fmt.time(f.at)}` : ""}</span>
+              <span>{fmtBytes(f.bytes)}{f.status === "done" && f.at ? ` · Uploaded ${fmt.time(f.at)} IST` : ""}</span>
             )}
           </div>
           {up.confirmRemove ? (
@@ -549,14 +549,14 @@ function ErrorSummary() {
 
 // ---------- read-only (submitted) ----------
 function ReadOnly() {
-  const { s } = useStore();
+  const { s, update } = useStore();
   const a = s.academic;
   const ent = ENTRANCE.filter((x) => a.entrance[x.id]);
   return (
     <>
       <Intro title="Academic details" sub="Your Class 10, 11 and 12 scores and marksheets." status="Submitted" tone="green" />
-      <Notice tone="green" title={`Submitted on ${s.app.submittedAt ? `${fmt.dt(s.app.submittedAt)} IST` : "—"} — answers are locked`}>
-        You can view your answers but not change them. Need to correct something? Talk to your admissions counsellor.
+      <Notice tone="blue" title={s.app.submittedAt ? `Submitted on ${fmt.dt(s.app.submittedAt)} IST · view only` : "Submitted · view only"}>
+        You can view your answers, but you can no longer change them. Need to correct something? Talk to your admissions counsellor.
       </Notice>
       {CLASSES.map((cid) => {
         const c = a.cls[cid];
@@ -577,7 +577,9 @@ function ReadOnly() {
         {ent.length ? <KV rows={ent.map((x) => [x.label, a.entrance[x.id]])} /> : <p className="muted">None added</p>}
       </Card>
       <PreviewModal />
-      <CtaBar title="Application submitted" sub="Answers are locked" />
+      <CtaBar title="View only" sub={s.app.submittedAt ? `Submitted ${fmt.dt(s.app.submittedAt)} IST` : "Submitted"}>
+        <Btn kind="secondary" onClick={() => { update((d) => { d.ui.section = "review"; }); document.querySelector(".content")?.scrollTo({ top: 0 }); }}>Back to summary</Btn>
+      </CtaBar>
     </>
   );
 }
@@ -738,6 +740,12 @@ export function AcademicScreen() {
         </Notice>
       )}
       <div className="hint"><Info size={18} /> Use photos or PDFs under 5 MB. Clear phone photos are fine.</div>
+      {!completed && (
+        <div className="proto-fill" role="group" aria-label="Prototype control">
+          <span>Prototype only</span>
+          <Btn kind="secondary" sm onClick={() => update((d) => { fillAcademic(d); d.academic.save = { state: "saved", at: d.now }; })}>Fill with sample answers</Btn>
+        </div>
+      )}
       {CLASSES.map((cid) => <ClassCard key={cid} cid={cid} />)}
       <EntranceCard />
       {a.summary === "server" && Object.keys(a.errors).length > 0 && (

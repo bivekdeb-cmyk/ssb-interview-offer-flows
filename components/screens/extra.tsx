@@ -12,13 +12,13 @@ import { State, SECTIONS, SectionId, fmt, toast, modal } from "@/lib/model";
 import * as Acad from "@/lib/slices/academic";
 import {
   Achievement, Proof, LEVELS, CATEGORIES, YEARS, MAX_ACH, MAX_FILE_KB, LIMITS, DEMO_ACH, blankAchievement, achFilled, achHasError, validateExtra, extraItems,
-  VIDEO_PROMPT, VIDEO_MAX_SEC, VIDEO_MIN_SEC, UPLOAD_MS, PROCESS_MS, mmss,
+  VIDEO_PROMPT, VIDEO_MAX_SEC, VIDEO_MIN_SEC, UPLOAD_MS, PROCESS_MS, mmss, fillExtra,
 } from "@/lib/slices/extra";
 import { Btn, Card, Intro, Notice, Tag } from "../ui";
 import { CtaBar, copyText } from "../portal";
 
 const CAM = "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=900&q=70";
-const SUBMITTED_MSG = "Your application has been submitted. You can view your answers, but you can no longer change them.";
+const SUBMITTED_MSG = "You can view your answers, but you can no longer change them.";
 
 const kb = (n: number) => (n >= 1024 ? `${(n / 1024).toFixed(1)} MB` : `${n} KB`);
 const scrollTop = () => document.querySelector(".content")?.scrollTo({ top: 0 });
@@ -175,6 +175,13 @@ function ExtraForm() {
         </div>
       )}
 
+      {x.status !== "completed" && filled === 0 && (
+        <div className="proto-fill" role="group" aria-label="Prototype control">
+          <span>Prototype only</span>
+          <Btn kind="secondary" sm onClick={() => update((d) => { fillExtra(d); d.extra.savedAt = d.now; d.extra.showErrors = false; })}>Fill with sample answers</Btn>
+        </div>
+      )}
+
       {items.map((a, i) => {
         const open = x.open.includes(a.id) || !achFilled(a) || (x.showErrors && achHasError(errs, a.id));
         return open ? (
@@ -213,8 +220,8 @@ function ExtraForm() {
       )}
 
       <CtaBar
-        title={x.saving ? "Saving…" : x.savedAt ? `All changes saved · ${fmt.time(x.savedAt)}` : "Your answers save automatically"}
-        sub={`${filled} of ${MAX_ACH} achievements added · Section 2 of 3`}
+        title="Section 2 of 3 · Extracurriculars"
+        sub={`${x.saving ? "Saving…" : x.savedAt ? `All changes saved · ${fmt.time(x.savedAt)} IST` : "Your answers save automatically as you go"} · ${filled} of ${MAX_ACH} achievements added`}
       >
         <Btn onClick={saveContinue}>Save &amp; continue <ArrowRight size={16} /></Btn>
       </CtaBar>
@@ -404,8 +411,15 @@ function AchievementRow({ a, n, canRemove, onEdit, onRemove }: { a: Achievement;
   );
 }
 
+/** Shared read-only banner (same copy and placement as Academic details' read-only view). */
 function SubmittedBanner() {
-  return <Notice tone="blue" title={SUBMITTED_MSG} />;
+  const { s } = useStore();
+  const at = s.app.submittedAt;
+  return (
+    <Notice tone="blue" title={at ? `Submitted on ${fmt.dt(at)} IST · view only` : "Submitted · view only"}>
+      {SUBMITTED_MSG} Need to correct something? Talk to your admissions counsellor.
+    </Notice>
+  );
 }
 
 function BackToSummary() {
@@ -423,8 +437,8 @@ function ExtraReadOnly() {
   const np = <span className="x-np">Not provided</span>;
   return (
     <>
-      <SubmittedBanner />
       <Intro title="Extracurriculars" sub={`${items.length} ${items.length === 1 ? "achievement" : "achievements"} submitted with your application.`} status="Submitted" tone="green" />
+      <SubmittedBanner />
       {items.map((a, i) => (
         <Card key={a.id} title={`Achievement ${i + 1}`}>
           <dl className="x-dl">
@@ -514,7 +528,7 @@ function VideoStart() {
 
       <CamCheck />
 
-      <CtaBar title="Record your answer" sub="Up to 2 minutes · re-record as often as you like before submitting">
+      <CtaBar title="Section 3 of 3 · Video essay" sub="Up to 2 minutes · re-record as often as you like before submitting">
         <Btn onClick={openRecorder}><VideoCamera size={16} /> Record your answer</Btn>
       </CtaBar>
       {v.recorder && <Recorder />}
@@ -808,8 +822,8 @@ function VideoDone({ readOnly }: { readOnly: boolean }) {
   const allDone = SECTIONS.every((x) => s[x.id].status === "completed");
   return (
     <>
-      {readOnly && <SubmittedBanner />}
       <Intro title="Video essay" sub="Your recorded answer." status={readOnly ? "Submitted" : "Completed"} tone="green" />
+      {readOnly && <SubmittedBanner />}
       <section className="card x-prompt">
         <div className="row between" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
           <span className="eyebrow">Your question</span>
@@ -945,7 +959,7 @@ function VideoSummary() {
       <div className="x-vthumb" style={{ backgroundImage: `url(${CAM})` }}><Play size={16} weight="fill" /></div>
       <div>
         <b className="small">“{VIDEO_PROMPT}”</b>
-        <span className="muted small">{mmss(dur)} · Submitted {fmt.date(at)} · {fmt.time(at)}</span>
+        <span className="muted small">{mmss(dur)} · Submitted {fmt.date(at)} · {fmt.time(at)} IST</span>
         {!s.app.submitted && <span className="muted small"><LockSimple size={13} /> Final, can&apos;t be changed</span>}
       </div>
     </div>

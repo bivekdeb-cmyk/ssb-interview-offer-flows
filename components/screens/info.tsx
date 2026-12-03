@@ -118,7 +118,7 @@ function SlotCard({ x }: { x: InfoSlot }) {
       <span className="is-slot-body">
         <b className="is-slot-time">{range(x)}</b>
         <span className="is-slot-t">{x.title}</span>
-        <span className="is-slot-m">{fmt.dt(x.start)} · {x.durMin} min</span>
+        <span className="is-slot-m">{fmt.date(x.start)} · {x.durMin} min · Zoom</span>
         {full ? <Tag tone="gray">Full</Tag> : n !== null && n <= 3 ? <span className="is-seats low">Only {n} seat{n === 1 ? "" : "s"} left</span> : n !== null && n <= 10 ? <span className="is-seats">{n} seats left</span> : null}
       </span>
     </button>
@@ -248,13 +248,13 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
       />
 
       {mode === "missed" && cur && (
-        <Notice tone="amber" title={`Your session on ${fmt.date(cur.start)} at ${fmt.time(cur.start)} ended without you joining`}>
+        <Notice tone="amber" title={`Your session on ${fmt.date(cur.start)} at ${fmt.time(cur.start)} IST ended without you joining`}>
           No problem, it happens. {limit ? "You've used both reschedules, so your counsellor will help you book." : "Pick a new slot below. Attending unlocks your SSAT."}{" "}
           <button className="is-inline" onClick={() => update((d) => { d.info.joined = true; d.ui.toast = { text: "Thanks. We're checking the attendance log." }; })}>I did join</button>
         </Notice>
       )}
       {filled && (
-        <Notice tone="amber" title={`${filled.title} (${fmt.date(filled.start)}, ${fmt.time(filled.start)}) just filled up`}>
+        <Notice tone="amber" title={`The ${fmt.date(filled.start)} · ${fmt.time(filled.start)} IST slot just filled up`}>
           {mode === "switch" ? "Your original booking is still on. Pick another time or keep your slot." : "Someone took the last seat moments before you. The list is up to date. Pick another time."}
         </Notice>
       )}
@@ -295,7 +295,7 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
             ) : (
               <Btn kind="secondary" onClick={notify}><Bell size={16} /> Notify me when slots open</Btn>
             )}
-            <Btn kind="ghost" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to an admissions counsellor</Btn>
+            <Btn kind="ghost" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>
           </div>
         </section>
       ) : (
@@ -314,7 +314,7 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
 
       <CtaBar
         title={mode === "switch" && selOk ? "Move to a new slot" : "Attend an info session"}
-        sub={selOk ? `${fmt.date(sel!.start)} · ${fmt.time(sel!.start)} IST` : mode === "switch" && cur ? `Booked: ${fmt.dt(cur.start)}` : limit ? "Rebooking needs your counsellor" : none ? (I.notify ? "No slots open · we'll notify you" : "No slots open") : "Pick a slot"}
+        sub={selOk ? `${fmt.date(sel!.start)} · ${fmt.time(sel!.start)} IST` : mode === "switch" && cur ? `Booked: ${fmt.date(cur.start)} · ${fmt.time(cur.start)} IST` : limit ? "Rebooking needs your counsellor" : none ? (I.notify ? "No slots open · we'll notify you" : "No slots open") : "Pick a slot"}
       >
         {mode === "switch" ? (
           none ? (
@@ -362,7 +362,7 @@ function HostCard({ b }: { b: InfoSlot }) {
           <span className="is-host-ph"><UserCircle size={44} /></span>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <h3>Host to be confirmed</h3>
-            <span className="muted" style={{ fontSize: 14 }}>Your host will be confirmed 24 hours before the session ({fmt.dt(b.start - DAY)}). We&apos;ll email you their name.</span>
+            <span className="muted" style={{ fontSize: 14 }}>Your host will be confirmed 24 hours before the session ({fmt.date(b.start - DAY)} · {fmt.time(b.start - DAY)} IST). We&apos;ll email you their name.</span>
           </div>
         </div>
       </section>
@@ -396,7 +396,7 @@ function Booked() {
   const block = rescheduleBlock(s);
   const prev = I.notice?.prev ? infoSlot(s, I.notice.prev) : null;
   const pf = s.student.parent.name.split(" ")[0];
-  const opensAt = fmt.time(b.start - LINK_MIN * MIN);
+  const opensAt = `${fmt.time(b.start - LINK_MIN * MIN)} IST`;
   const today = dayIdx(b.start) === dayIdx(s.now);
   const resched = () => update((d) => { d.info.picking = true; d.info.sel = null; d.info.notice = null; });
   const copy = () => { if (link) copyText(link).then((ok) => update((d) => { d.ui.toast = { text: ok ? "Join link copied" : link }; })); };
@@ -426,8 +426,8 @@ function Booked() {
           <span className="hero-ic">{live ? <VideoCamera size={24} /> : <CalendarCheck size={24} />}</span>
           <div style={{ minWidth: 0 }}>
             <div className="lbl">{live ? "Live now" : today ? "You're booked · Today" : "You're booked"}</div>
-            <div className="when" id="is-when">{fmt.dt(b.start)}</div>
-            <div style={{ opacity: 0.9 }}>{wdShort(b.start)} · {range(b)}</div>
+            <div className="when" id="is-when">{wdShort(b.start)}, {fmt.day(b.start)}</div>
+            <div style={{ opacity: 0.9 }}>{range(b)}</div>
           </div>
         </div>
         <div className="grid2 is-hero-kv">
@@ -535,7 +535,7 @@ function Booked() {
           {block === null ? (
             <>
               <ul className="steps">
-                <li>You can reschedule up to {MAX_RESCHEDULES} times ({MAX_RESCHEDULES - I.reschedules} left), until 1 hour before your session{late ? "" : ` (${fmt.time(b.start - RESCHEDULE_CUTOFF_MIN * MIN)})`}.</li>
+                <li>You can reschedule up to {MAX_RESCHEDULES} times ({MAX_RESCHEDULES - I.reschedules} left), until 1 hour before your session{late ? "" : ` (${fmt.time(b.start - RESCHEDULE_CUTOFF_MIN * MIN)} IST)`}.</li>
                 <li>Your current slot stays booked until you confirm a new one.</li>
               </ul>
               <div className="row"><Btn kind="secondary" onClick={resched}><ArrowsClockwise size={16} /> Reschedule</Btn></div>
@@ -548,7 +548,7 @@ function Booked() {
         </Card>
       )}
 
-      <CtaBar title={live ? "Your info session is live" : "Attend an info session"} sub={live ? `Ends at ${fmt.time(slotEnd(b))} IST` : `Booked: ${fmt.dt(b.start)}`}>
+      <CtaBar title={live ? "Your info session is live" : "Attend an info session"} sub={live ? `Ends at ${fmt.time(slotEnd(b))} IST` : `Booked: ${fmt.date(b.start)} · ${fmt.time(b.start)} IST`}>
         {(late || p === "booked") && block === null && <Btn kind="secondary" onClick={resched}>Reschedule</Btn>}
         {(p === "soon" || p === "link" || live) && (
           <Btn disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Zoom in a new tab)" : undefined}>
@@ -576,7 +576,7 @@ function Confirming() {
       <RecordingCard title="Rewatch the session" sub="The recording and slides are ready." />
       <CtaBar title="Confirming your attendance" sub="Usually under an hour · the SSAT unlocks next">
         {canReschedule(s) && <Btn kind="ghost" onClick={() => update((d) => { d.info.picking = true; d.info.sel = null; })}>Didn&apos;t get to join? Reschedule</Btn>}
-        <Btn kind="secondary" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to us</Btn>
+        <Btn kind="secondary" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>
       </CtaBar>
     </>
   );

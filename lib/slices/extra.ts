@@ -171,7 +171,9 @@ export function appSections(s: State): NavItem[] {
     const locked = !open && !s.app.submitted;
     const state: NavItem["state"] = st === "completed" || s.app.submitted ? "done" : locked ? "locked" : s.ui.section === x.id ? "on" : "todo";
     if (st !== "completed") open = false;
-    const sub = s.app.submitted ? "Submitted" : st === "completed" ? "Completed" : locked ? "Locked" : st === "in_progress" ? "In progress" : "Not started";
+    // Same wording as the review rows (P17: sidebar and review list always match).
+    const flagged = s.review.serverError?.section === x.id || (x.id === "video" && s.video.lost);
+    const sub = s.app.submitted ? "Submitted" : st === "completed" ? "Completed" : locked ? "Locked" : flagged ? "Action needed" : st === "in_progress" ? "In progress" : "Not started";
     return { id: x.id, title: x.title, state, sub };
   });
   const done = SECTIONS.filter((x) => s[x.id].status === "completed").length;

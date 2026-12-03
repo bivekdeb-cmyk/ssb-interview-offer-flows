@@ -22,3 +22,7 @@ button.tl-btn:hover { background: #eef1ef; }
 .side-later { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9aa19d; margin: 6px 8px 0; }
 .side-later::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 @media (max-width: 640px) { .toast { top: 112px; bottom: auto; } }
+
+/* Prototype-only helpers (not part of the product): dashed amber, small, clearly labelled. */
+.proto-fill { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1.5px dashed var(--ambL); background: var(--ambBg); border-radius: 8px; padding: 8px 12px; }
+.proto-fill > span { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--amb); }

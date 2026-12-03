@@ -18,6 +18,9 @@ export const STEP_ICON: Record<StepId, React.ReactNode> = {
   fee: <Receipt size={18} />,
 };
 
+/** Short labels for the 390px step strip so all four fit without clipping. */
+const MS_SHORT: Record<string, string> = { info: "Info session", ssat: "SSAT", app: "Application", fee: "Fee", academic: "Academic", video: "Video essay", review: "Review" };
+
 /** Copy with the async Clipboard API, falling back to execCommand where clipboard access is blocked. */
 export async function copyText(text: string): Promise<boolean> {
   try {
@@ -98,7 +101,7 @@ function ProgramCard() {
   const { s } = useStore();
   return (
     <div className="side-sec" style={{ margin: 0 }}>
-      <span className="lbl">PROGRAM</span>
+      <span className="lbl">PROGRAMME</span>
       <div className="prog-card">
         <b>{s.student.program}</b>
         <span>{s.student.school} · Batch of 2030</span>
@@ -110,12 +113,14 @@ function ProgramCard() {
 type Item = { id: string; title: string; sub: string; state: "done" | "on" | "todo" | "locked" | "blocked"; icon?: React.ReactNode; onClick?: () => void };
 
 function ProgressList({ label, items, later }: { label: string; items: Item[]; later?: boolean }) {
-  const done = items.filter((x) => x.state === "done").length;
+  // "Review and submit" isn't a section: the counter covers the 3 sections only (3/3 · then Review).
+  const counted = items.filter((x) => x.id !== "review");
+  const done = counted.filter((x) => x.state === "done").length;
   return (
     <>
       <div className="side-head">
         <span className="lbl" style={{ margin: 0 }}>{label}</span>
-        <span className="prog">{done}/{items.length}</span>
+        <span className="prog">{done}/{counted.length}</span>
       </div>
       <ol className="tl">
         {items.map((x, i) => {
@@ -196,7 +201,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
         <div className="menu">
           {mode === "application" && (
             <>
-              <Link className="nav-back" href="/dashboard"><ArrowLeft size={16} /> Back to dashboard</Link>
+              <Link className="nav-back" href="/dashboard" aria-label="Back to dashboard"><ArrowLeft size={16} /> Back to dashboard</Link>
               <span className="nav-sep" />
             </>
           )}
@@ -218,7 +223,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
           return (
             <button key={x.id} className={`ms-step ${st}`} aria-current={x.state === "on" ? "step" : undefined} disabled={x.state === "locked"} onClick={x.onClick}>
               <span className="ms-n">{x.state === "done" ? <Check size={12} weight="bold" /> : x.state === "blocked" ? <X size={12} weight="bold" /> : i + 1}</span>
-              <span className="ms-t">{x.id === "ssat" ? "SSAT" : x.id === "info" ? "Info session" : x.id === "review" ? "Review" : x.title}</span>
+              <span className="ms-t">{MS_SHORT[x.id] ?? x.title}</span>
             </button>
           );
         })}
@@ -227,7 +232,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
         <div className="m-sheet-scrim" onClick={() => setMenu(false)}>
           <div className="m-sheet" role="dialog" aria-modal aria-label="Menu" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
-              <span className="row" style={{ gap: 10 }}><Avatar src={AVATAR} size={40} /><b>{s.student.name}</b></span>
+              <span className="row" style={{ gap: 10, flexWrap: "nowrap", minWidth: 0 }}><Avatar src={AVATAR} size={40} /><span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}><b>{s.student.name}</b><span className="small muted">{s.student.email}</span></span></span>
               <button className="m-close" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} /></button>
             </div>
             <AppId />

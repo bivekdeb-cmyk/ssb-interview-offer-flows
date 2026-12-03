@@ -65,7 +65,7 @@ export const HOSTS: Host[] = [
 ];
 
 const slot = (id: string, day: number, h: number, host: number, seatsLeft: number | null = null): InfoSlot => ({
-  id, title: `BBA Info Session ${id.toUpperCase()}`, start: at(day, h), durMin: 30, seatsLeft, host: HOSTS[host], hostConfirmed: true,
+  id, title: "BBA info session", start: at(day, h), durMin: 30, seatsLeft, host: HOSTS[host], hostConfirmed: true,
 });
 
 export const initInfo = (): InfoSlice => ({
@@ -147,8 +147,11 @@ export function infoStep(s: State): StepInfo {
   if (p === "live") return { state: "on", sub: "Live now" };
   if (p === "confirming") return { state: "on", sub: "Confirming attendance" };
   if (p === "missed") return { state: "on", sub: "Missed · rebook" };
-  return { state: "on", sub: `Booked: ${fmt.dt(b!.start)}` };
+  return { state: "on", sub: `Booked: ${fmt.date(b!.start)} · ${fmt.time(b!.start)} IST` };
 }
+
+/** SSAT window: 7 days after attending, closing at 11:59 PM IST (same rule as the SSAT slice). */
+const ssatDeadline = (ms: number) => at(Math.floor((ms - at(0, 0)) / DAY) + 7, 23, 59);
 
 // ---------- actions (mutate a draft) ----------
 const say = (s: State, text: string, tone: "ok" | "err" = "ok") => { s.ui.toast = { text, tone }; };
@@ -202,7 +205,7 @@ export function markInfoAttended(s: State) {
   s.info.picking = false;
   s.info.move = null;
   s.info.notice = null;
-  if (s.ssat.windowEnd == null) s.ssat.windowEnd = s.now + 7 * DAY;
+  if (s.ssat.windowEnd == null) s.ssat.windowEnd = ssatDeadline(s.now);
   s.ui.dashView = null;
 }
 
@@ -239,7 +242,7 @@ export const INFO_SCENARIOS: Scenario[] = [
   { id: "07", group: G, title: "Booked, join link available", rule: "Last 15 min: Join session is the primary action; Zoom ID + passcode fallback", route: "/dashboard", build: (s) => { bookE(s, "e1"); s.now = at(0, 17, 48); } },
   { id: "07a", group: G, title: "Session live now", rule: "Started X min ago, you can still join; after 20 min also offer a reschedule", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.now = at(0, 18, 6); } },
   { id: "07b", group: G, title: "Session ended, confirming attendance", rule: "Joined: attendance syncs within 2 h, SSAT stays locked (clock menu: Mark as attended)", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.now = at(0, 18, 40); s.info.joined = true; } },
-  { id: "07c", group: G, title: "Attended, step complete", rule: "Sidebar 'Attended · 3 Dec'; recap, recording and slides; nudge to the SSAT", route: "/dashboard", added: true, build: (s) => { finishInfo(s); s.ssat.windowEnd = s.now + 7 * DAY; s.ui.dashView = "info"; } },
+  { id: "07c", group: G, title: "Attended, step complete", rule: "Sidebar 'Attended · 3 Dec'; recap, recording and slides; nudge to the SSAT", route: "/dashboard", added: true, build: (s) => { finishInfo(s); s.ssat.windowEnd = ssatDeadline(s.now); s.ui.dashView = "info"; } },
   { id: "07d", group: G, title: "Missed / no-show", rule: "Didn't join: Action needed, rebook a later slot (counts toward the 2 reschedules)", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.now = at(0, 18, 45); seats(s, [null, 6, 22, null]); } },
   { id: "07e", group: G, title: "Join link delayed", rule: "Link missing at T-15: 'We're setting up your link' + counsellor phone", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.info.booked!.joinLink = null; s.now = at(0, 17, 47); } },
   { id: "08", group: G, title: "Picking another slot (Keep my slot)", rule: "Current booking pinned; Move my booking disabled until a new slot is picked; Keep my slot cancels", route: "/dashboard", build: (s) => { bookE(s, "e1"); s.info.picking = true; } },
