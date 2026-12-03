@@ -1,1 +1,131 @@
-/* info */
+/* AREA 1 · Info session (dashboard step 1). Classes are prefixed is- */
+
+/* ---------- slot picker (grouped by day) ---------- */
+.is-days { display: flex; flex-direction: column; gap: 20px; }
+.is-day { display: flex; flex-direction: column; gap: 10px; }
+.is-day-h b { font-size: 14px; font-weight: 600; }
+.is-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+
+.is-slot { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; color: inherit; transition: border-color .12s, background .12s; }
+.is-slot:hover:not(:disabled) { border-color: var(--g); }
+.is-slot:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; }
+.is-slot.sel { border-color: var(--g); background: var(--tint); }
+.is-slot:disabled { cursor: not-allowed; }
+.is-slot.full { background: var(--soft); }
+.is-slot.full .is-slot-time, .is-slot.full .is-slot-t, .is-slot.full .is-slot-m { color: #9aa19d; }
+
+.is-radio { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #9aa19d; background: #fff; margin-top: 3px; display: grid; place-items: center; }
+.is-slot.sel .is-radio { border-color: var(--g); }
+.is-slot.sel .is-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--g); }
+.is-slot.full .is-radio { border-color: #d3d8d5; background: var(--soft); }
+
+.is-slot-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.is-slot-time { font-size: 17px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+.is-slot.sel .is-slot-time { color: var(--gd); }
+.is-slot-t { font-size: 13px; font-weight: 600; color: #3b423e; }
+.is-slot-m { font-size: 12px; color: var(--m2); }
+.is-slot-body .tag { margin-top: 4px; }
+.is-seats { font-size: 12px; color: var(--m2); font-weight: 500; margin-top: 2px; }
+.is-seats.low { color: var(--amb); font-weight: 600; }
+
+/* ---------- what you'll get ---------- */
+.is-get { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+.is-get-i { display: flex; gap: 12px; align-items: flex-start; }
+.is-get-i > span:last-child { display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+.is-get-i b { font-size: 14px; font-weight: 600; }
+.is-get-i > span:last-child > span { font-size: 13px; color: var(--mut); }
+
+/* ---------- empty (no slots) ---------- */
+.is-empty { align-items: center; text-align: center; padding: 36px 24px; gap: 12px; }
+.is-empty h3 { font-size: 22px; }
+.is-empty p { max-width: 520px; font-size: 14px; }
+
+.is-current { gap: 12px; }
+
+/* inline link inside notices */
+.is-inline { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--amb); text-decoration: underline; text-underline-offset: 2px; }
+.is-inline.ok { color: var(--gd); }
+
+/* busy spinner */
+.is-spin { animation: is-spin 0.9s linear infinite; }
+@keyframes is-spin { to { transform: rotate(360deg); } }
+
+/* ---------- hero (booking banner) ---------- */
+.is-hero .is-hero-kv { gap: 16px 24px; }
+.is-hero .is-hero-kv b { font-weight: 600; }
+.is-dd { position: relative; }
+.is-dd-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; min-width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; }
+.is-dd-pop button { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 9px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.is-dd-pop button svg { color: var(--g); }
+.is-dd-pop button:hover, .is-dd-pop button:focus-visible { background: var(--tint); outline: none; }
+
+/* ---------- host ---------- */
+.is-host-row { display: flex; gap: 18px; align-items: center; }
+.is-host h3 { font-size: 20px; }
+.is-host-ph { width: 72px; height: 72px; border-radius: 50%; background: var(--soft); border: 1px dashed var(--line); display: grid; place-items: center; color: #9aa19d; flex-shrink: 0; }
+
+/* ---------- agenda ---------- */
+.is-agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; }
+.is-agenda li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); align-items: baseline; }
+.is-agenda li:first-child { border-top: 0; }
+.is-when { font-size: 13px; font-weight: 700; color: var(--gd); white-space: nowrap; }
+.is-agenda li > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.is-agenda b { font-size: 14px; font-weight: 600; }
+.is-agenda li > span:last-child > span { font-size: 13px; color: var(--mut); }
+
+/* ---------- reminders ---------- */
+.is-rems { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; }
+.is-rem { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.is-rem:first-child { border-top: 0; }
+.is-rem-t { display: flex; flex-direction: column; min-width: 0; }
+.is-rem-t b { font-size: 14px; font-weight: 600; }
+.is-rem-t span { font-size: 12px; color: var(--m2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-switch { width: 40px; height: 24px; border-radius: 999px; background: #cfd6d2; border: 0; padding: 0; position: relative; transition: background .15s; flex-shrink: 0; }
+.is-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.is-switch.on { background: var(--g); }
+.is-switch.on i { left: 19px; }
+.is-switch:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; }
+
+/* ---------- before you join ---------- */
+.is-checks { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; }
+.is-check { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+.is-check:first-child { border-top: 0; }
+.is-check input { width: 18px; height: 18px; accent-color: var(--g); margin: 0; flex-shrink: 0; }
+.is-check.on > span { color: var(--m2); text-decoration: line-through; }
+.is-check-link { font-size: 13px; margin-left: auto; }
+
+/* ---------- recording ---------- */
+.is-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; line-height: 0; transition: transform .15s; }
+.video:hover .is-play { transform: translate(-50%, -50%) scale(1.08); }
+
+/* ---------- attended ---------- */
+.is-done-ic { color: var(--g); line-height: 0; flex-shrink: 0; }
+
+@media (max-width: 1024px) { .hero .is-hero-kv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ---------- mobile (390px) ---------- */
+@media (max-width: 640px) {
+  .is-slots { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .is-slot { padding: 14px; }
+  .is-days { gap: 16px; }
+  .is-get { grid-template-columns: minmax(0, 1fr); }
+  .is-agenda li { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+  .is-host-row { gap: 14px; align-items: flex-start; }
+  .is-host-row img, .is-host-ph { width: 56px !important; height: 56px !important; }
+  .is-host h3 { font-size: 17px; }
+  .is-rem { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; }
+  .is-rem .ico { width: 36px; height: 36px; }
+  .is-check { padding: 10px 12px; font-size: 13px; flex-wrap: wrap; }
+  .is-check-link { margin-left: 30px; }
+  .is-empty { padding: 24px 16px; }
+  .is-empty h3 { font-size: 19px; }
+  .is-empty .row { flex-direction: column; align-items: stretch; width: 100%; }
+  .is-empty .btn { justify-content: center; }
+  .is-hero .is-hero-kv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 12px 16px; font-size: 14px; }
+  .is-dd .btn { width: 100%; justify-content: center; }
+  .is-dd-pop { left: 0; right: 0; }
+  .is-next .row.between { flex-direction: column; align-items: stretch; }
+  .is-next .btn { justify-content: center; }
+  .is-modal .row { flex-direction: column-reverse; align-items: stretch; }
+  .is-modal .btn { justify-content: center; }
+}

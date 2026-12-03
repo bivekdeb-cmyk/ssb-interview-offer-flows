@@ -98,7 +98,14 @@ export function Overlays() {
   return (
     <>
       {s.ui.modal && <Modal title={s.ui.modal.title} body={s.ui.modal.body} onClose={() => update((d) => (d.ui.modal = null))} />}
-      {s.ui.toast && <div className={`toast${s.ui.toast.tone === "err" ? " err" : ""}`} role="status">{s.ui.toast.text}</div>}
+      {s.ui.toast && (
+        <div className={`toast${s.ui.toast.tone === "err" ? " err" : ""}`} role={s.ui.toast.tone === "err" ? "alert" : "status"}>
+          <span>{s.ui.toast.text}</span>
+          {s.ui.toast.tone === "err" && (
+            <button className="toast-x" aria-label="Dismiss" onClick={() => update((d) => (d.ui.toast = null))}><X size={14} weight="bold" /></button>
+          )}
+        </div>
+      )}
     </>
   );
 }

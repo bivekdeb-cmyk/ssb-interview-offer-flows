@@ -7,6 +7,7 @@ import { ArrowLeft, CaretDown, Check, Copy, Headset, List, LockSimple, X, Calend
 import { useStore } from "@/lib/store";
 import { State, steps, StepId, fmt } from "@/lib/model";
 import { appSections } from "@/lib/slices/extra";
+import { LATER_STEPS } from "@/lib/slices/done";
 import { Avatar, Logo } from "./ui";
 
 const AVATAR = "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=200&q=70";
@@ -108,7 +109,7 @@ function ProgramCard() {
 
 type Item = { id: string; title: string; sub: string; state: "done" | "on" | "todo" | "locked" | "blocked"; icon?: React.ReactNode; onClick?: () => void };
 
-function ProgressList({ label, items }: { label: string; items: Item[] }) {
+function ProgressList({ label, items, later }: { label: string; items: Item[]; later?: boolean }) {
   const done = items.filter((x) => x.state === "done").length;
   return (
     <>
@@ -141,6 +142,21 @@ function ProgressList({ label, items }: { label: string; items: Item[] }) {
           );
         })}
       </ol>
+      {later && (
+        <>
+          <div className="side-later">Coming later</div>
+          <ol className="tl">
+            {LATER_STEPS.map((x) => (
+              <li key={x.id} className="tl-step todo">
+                <div className="tl-btn">
+                  <span className="tl-ic"><LockSimple size={16} /></span>
+                  <span className="tl-txt"><b>{x.title}</b><span>{x.when}</span></span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
     </>
   );
 }
@@ -216,7 +232,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
             </div>
             <AppId />
             <ProgramCard />
-            <div><ProgressList label={label} items={items} /></div>
+            <div><ProgressList label={label} items={items} later={mode === "dashboard" && s.done.later} /></div>
             {mode === "application" && <Link className="m-item" href="/dashboard" onClick={() => setMenu(false)}><ArrowLeft size={18} /> Back to dashboard</Link>}
             <button className="m-item" onClick={() => update((d) => { d.ui.menu = false; talkToCounsellor(d); })}><Headset size={18} /> Talk to {first}, your counsellor</button>
             <div className="m-foot">SSB Admissions Portal · Privacy policy</div>
@@ -227,7 +243,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
         <aside className="side lead-side">
           <AppId />
           <ProgramCard />
-          <ProgressList label={label} items={items} />
+          <ProgressList label={label} items={items} later={mode === "dashboard" && s.done.later} />
           <div className="side-foot">
             <span>SSB Admissions Portal</span>
             <span aria-hidden>·</span>

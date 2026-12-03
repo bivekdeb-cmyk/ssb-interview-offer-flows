@@ -139,7 +139,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Auto-hide toast
   useEffect(() => {
-    if (!s.ui.toast || mirror) return;
+    if (!s.ui.toast || s.ui.toast.tone === "err" || mirror) return;
     const t = setTimeout(() => setS((p) => ({ ...p, ui: { ...p.ui, toast: null } })), 3200);
     return () => clearTimeout(t);
   }, [s.ui.toast, mirror]);

@@ -16,3 +16,9 @@ button.tl-btn:hover { background: #eef1ef; }
 .ms-step:disabled { opacity: .55; cursor: default; }
 .m-sheet .tl { margin: 0; }
 @media (max-width: 1024px) { .nav-back { font-size: 0; gap: 0; } .nav-back svg { width: 18px; height: 18px; } }
+.toast { display: flex; align-items: center; gap: 10px; bottom: 92px; }
+.toast-x { background: none; border: 0; color: inherit; opacity: .8; padding: 2px; display: grid; place-items: center; }
+.toast-x:hover { opacity: 1; }
+.side-later { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9aa19d; margin: 6px 8px 0; }
+.side-later::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+@media (max-width: 640px) { .toast { top: 112px; bottom: auto; } }
