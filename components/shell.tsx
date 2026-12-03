@@ -60,12 +60,46 @@ function Phone() {
     return () => window.removeEventListener("message", onMsg);
   }, [router]);
 
+  const { s } = useStore();
+  const time = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: false }).format(s.now);
+  const host = "admissions.scaler.com";
+  const url = `${host}/ug${path === "/" ? "" : path}`;
   return (
     <div className="phone-wrap">
-      <div className="phone">
-        {src && <iframe className="mframe" src={src} title="Mobile web preview" />}
+      <div className="iphone" aria-label="iPhone 17 Pro preview">
+        <span className="ib ib-action" /><span className="ib ib-volup" /><span className="ib ib-voldn" /><span className="ib ib-power" /><span className="ib ib-cam" />
+        <div className="iscreen">
+          <div className="istatus" aria-hidden>
+            <span className="is-time">{time}</span>
+            <span className="island" />
+            <span className="is-icons">
+              <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.2 10.2 0 0 0 8 .4 10.2 10.2 0 0 0 .8 3.3L2 4.6a8.4 8.4 0 0 1 6-2.4Zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.7 6.7 0 0 0 8 4a6.7 6.7 0 0 0-4.6 1.8l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3Zm0 3.5c-.4 0-.8.2-1.1.4L8 11l1.1-1.3c-.3-.2-.7-.4-1.1-.4Z"/></svg>
+              <span className="batt"><i /></span>
+            </span>
+          </div>
+          <div className="iview">{src && <iframe className="mframe" src={src} title="Mobile web preview" />}</div>
+          <div className="isafari" aria-hidden>
+            <div className="ibar">
+              <span className="ib-aa">ᴀA</span>
+              <span className="ib-url">
+                <svg width="10" height="12" viewBox="0 0 10 12"><path d="M2 5V3.5a3 3 0 0 1 6 0V5h.5c.8 0 1.5.7 1.5 1.5v4c0 .8-.7 1.5-1.5 1.5h-7C.7 12 0 11.3 0 10.5v-4C0 5.7.7 5 1.5 5H2Zm1.3 0h3.4V3.5a1.7 1.7 0 0 0-3.4 0V5Z"/></svg>
+                {url}
+              </span>
+              <svg className="ib-reload" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M12.5 1.5v3h-3"/></svg>
+            </div>
+            <div className="itools">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7"/></svg>
+              <svg className="dim" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5Z"/><path d="M12 6v13.5"/></svg>
+              <span className="itabs"><b>3</b></span>
+            </div>
+            <span className="ihome" />
+          </div>
+        </div>
       </div>
-      <div className="phone-cap">Mobile web · 390 × 844</div>
+      <div className="phone-cap">iPhone 17 Pro · Safari · 402 × 874</div>
     </div>
   );
 }
