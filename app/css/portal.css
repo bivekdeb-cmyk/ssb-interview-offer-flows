@@ -1,0 +1,18 @@
+/* Shared applicant portal (UG): program card, clickable progress steps, back link, toasts, "New" pill. */
+.prog-card { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.prog-card b { font-size: 14px; }
+.prog-card span { font-size: 12px; color: var(--mut); }
+.tl-step { display: block; padding: 0; }
+.tl-btn { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px; border-radius: 8px; width: 100%; background: none; border: 0; text-align: left; color: inherit; font: inherit; }
+button.tl-btn:hover { background: #eef1ef; }
+.tl-step.todo.open .tl-ic { color: var(--mut); }
+.tl-step.todo.open .tl-txt b { color: var(--ink); }
+.tl-n { font-weight: 700; font-size: 13px; }
+.nav-back { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--gd); text-decoration: none; white-space: nowrap; }
+.nav-back:hover { text-decoration: underline; }
+.toast.err { background: var(--red); }
+.new-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--gd); background: var(--tint); border: 1px solid var(--tl); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+.ms-step { background: none; border-top: 0; border-left: 0; border-right: 0; font: inherit; color: inherit; }
+.ms-step:disabled { opacity: .55; cursor: default; }
+.m-sheet .tl { margin: 0; }
+@media (max-width: 1024px) { .nav-back { font-size: 0; gap: 0; } .nav-back svg { width: 18px; height: 18px; } }

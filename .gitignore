@@ -1,0 +1,8 @@
+node_modules
+.next
+*.tsbuildinfo
+.DS_Store
+.env*
+app/api/snap/
+public/snap-driver.html
+public/snap-preview-*.html
