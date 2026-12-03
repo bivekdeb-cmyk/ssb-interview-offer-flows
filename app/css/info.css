@@ -103,3 +103,60 @@
   .is-slots-more { grid-template-columns: minmax(0, 1fr); }
   .is-more { align-self: stretch; justify-content: center; }
 }
+
+/* ---------- Booked: ticket-style session card (v2.1) ---------- */
+.is-ticket { --tk: #187a4c; --tk-d: #136640; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 280px; border-radius: 16px; background: var(--tk); color: #fff; overflow: hidden; }
+.is-tk-main { padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.is-tk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.is-tk-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.is-tk-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: #ffffff1f; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.is-tk-date { display: flex; flex-direction: column; gap: 4px; }
+.is-tk-day { font-size: 30px; font-weight: 700; letter-spacing: -.5px; line-height: 1.15; }
+.is-tk-time { font-size: 16px; opacity: .9; }
+.is-tk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.is-tk-chips span { padding: 4px 10px; border-radius: 99px; border: 1px solid #ffffff40; font-size: 12.5px; font-weight: 500; }
+.is-tk-host { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #ffffff14; }
+.is-tk-host-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.is-tk-host-t > span { font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
+.is-tk-host-t b { font-size: 15px; font-weight: 600; }
+.is-tk-host-t small { font-size: 13px; opacity: .85; }
+.is-tk-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.is-tk-acts .btn { padding: 11px 18px; font-size: 14px; border-radius: 8px; }
+.is-tk-acts .btn.light { background: #fff; color: var(--gd); border-color: #fff; }
+.is-tk-acts .btn.outline-w { background: none; border-color: #ffffffb3; color: #fff; }
+.is-tk-acts .btn:disabled { opacity: .55; }
+.is-tk-acts .btn.ghost-w { background: #ffffff14; border-color: transparent; color: #fff; }
+.is-tk-acts .btn.ghost-w:hover { background: #ffffff24; }
+
+/* stub: separated by a perforation with notches, like a ticket */
+.is-tk-stub { position: relative; padding: 28px 24px; background: var(--tk-d); display: flex; flex-direction: column; justify-content: center; gap: 10px; border-left: 2px dashed #ffffff40; }
+.is-tk-stub::before, .is-tk-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg, #f6f7f6); }
+.is-tk-stub::before { top: -11px; } .is-tk-stub::after { bottom: -11px; }
+.is-tk-lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.is-tk-cd { display: flex; align-items: flex-start; gap: 6px; }
+.is-tk-cd .seg { display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 8px 4px 6px; border: 0; border-radius: 10px; background: #ffffff17; }
+.is-tk-cd .seg b { font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.is-tk-cd .seg small { margin-top: 4px; font-size: 11px; opacity: .75; }
+.is-tk-cd .sep { font-size: 22px; font-weight: 700; opacity: .5; padding-top: 8px; }
+.is-tk-stub p { margin: 0; font-size: 13.5px; opacity: .9; }
+.is-tk-live { display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 700; }
+.is-tk-req { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding-top: 12px; border-top: 1px solid #ffffff26; font-size: 12.5px; line-height: 1.45; opacity: .9; }
+.is-tk-req svg { flex: none; margin-top: 2px; }
+.is-dot { width: 8px; height: 8px; border-radius: 50%; background: #7dffb5; box-shadow: 0 0 0 0 #7dffb580; animation: is-pulse 1.6s infinite; display: inline-block; }
+.is-dot.lg { width: 12px; height: 12px; }
+@keyframes is-pulse { 0% { box-shadow: 0 0 0 0 #7dffb599; } 70% { box-shadow: 0 0 0 8px #7dffb500; } 100% { box-shadow: 0 0 0 0 #7dffb500; } }
+@media (prefers-reduced-motion: reduce) { .is-dot { animation: none; } }
+
+@media (max-width: 1100px) { .is-ticket { grid-template-columns: minmax(0, 1fr) 240px; } .is-tk-main { padding: 24px; } }
+@media (max-width: 760px) {
+  .is-ticket { grid-template-columns: minmax(0, 1fr); }
+  .is-tk-stub { border-left: 0; border-top: 2px dashed #ffffff40; padding: 22px 20px; }
+  .is-tk-stub::before, .is-tk-stub::after { top: -12px; bottom: auto; left: auto; }
+  .is-tk-stub::before { left: -11px; } .is-tk-stub::after { right: -11px; }
+  .is-tk-main { padding: 22px 20px; gap: 16px; }
+  .is-tk-day { font-size: 24px; }
+  .is-tk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .is-tk-acts .btn { justify-content: center; padding: 11px 12px; }
+  .is-tk-acts .btn:first-child { grid-column: 1 / -1; }
+  .is-tk-cd .seg { flex: 1; }
+}

@@ -292,6 +292,22 @@ function HostCard({ b }: { b: InfoSlot }) {
   );
 }
 
+function TicketCountdown({ to, now }: { to: number; now: number }) {
+  const ms = Math.max(0, to - now);
+  const d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / (60 * MIN)), m = Math.floor((ms % (60 * MIN)) / MIN), sec = Math.floor((ms % MIN) / 1000);
+  const parts: [number, string][] = d > 0 ? [[d, "days"], [h, "hrs"], [m, "min"]] : [[h, "hrs"], [m, "min"], [sec, "sec"]];
+  return (
+    <div className="is-tk-cd" role="timer" aria-label={`Starts in ${parts.map(([v, l]) => `${v} ${l}`).join(" ")}`}>
+      {parts.map(([v, l], i) => (
+        <React.Fragment key={l}>
+          {i > 0 && <span className="sep" aria-hidden>:</span>}
+          <span className="seg"><b>{String(v).padStart(2, "0")}</b><small>{l}</small></span>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 function Booked() {
   const { s, update } = useStore();
   const I = s.info;
@@ -315,45 +331,56 @@ function Booked() {
         tone="green"
       />
 
-      <section className="hero is-hero" aria-label="Your info session">
-        <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
-          <span className="hero-ic">{live ? <VideoCamera size={24} /> : <CalendarCheck size={24} />}</span>
-          <div style={{ minWidth: 0 }}>
-            <div className="lbl">{b.title}</div>
-            <div className="when">{wdShort(b.start)}, {fmt.day(b.start)}</div>
-            <div style={{ opacity: 0.9 }}>{range(b)}</div>
+      <section className={`is-ticket${live ? " live" : ""}`} aria-label="Your info session">
+        <div className="is-tk-main">
+          <div className="is-tk-top">
+            <span className="is-tk-eyebrow">{b.title}</span>
+            <span className="is-tk-status">{live ? <><i className="is-dot" /> Live now</> : joinable ? "Join open" : <><CheckCircle size={14} weight="fill" /> Confirmed</>}</span>
+          </div>
+          <div className="is-tk-date">
+            <span className="is-tk-day">{wdLong(b.start)}, {dayNum(b.start)} {mon(b.start)}</span>
+            <span className="is-tk-time">{range(b)}</span>
+          </div>
+          <div className="is-tk-host">
+            {b.host ? <Avatar src={b.host.photo} size={44} /> : <span className="is-hero-ph"><UserCircle size={26} /></span>}
+            <div className="is-tk-host-t">
+              <span>Hosted by</span>
+              <b>{b.host ? b.host.name : "Host to be confirmed"}</b>
+              {b.host ? <small>{b.host.position}</small> : <small>We&apos;ll add the host before the session.</small>}
+            </div>
+          </div>
+          <div className="is-tk-acts">
+            <Btn kind="light" disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Drona in a new tab)" : undefined}>
+              <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
+            </Btn>
+            <Btn kind="outline-w" disabled={!joinable} onClick={copy}><Copy size={16} /> Copy link</Btn>
+            <button className="btn ghost-w" onClick={() => update(brochure)}><DownloadSimple size={16} /> Brochure</button>
           </div>
         </div>
-        <div className="is-hero-host">
-          {b.host ? <Avatar src={b.host.photo} size={40} /> : <span className="is-hero-ph"><UserCircle size={26} /></span>}
-          <div className="is-hero-host-t">
-            <div className="lbl">Host</div>
-            <b>{b.host ? b.host.name : "Host to be confirmed"}</b>
-            {b.host && <span>{b.host.position}</span>}
+        <div className="is-tk-stub">
+          {live ? (
+            <>
+              <span className="is-tk-lbl">Happening now</span>
+              <div className="is-tk-live"><i className="is-dot lg" /> Live</div>
+              <p>Started {ago} min ago · ends {fmt.time(slotEnd(b))} IST</p>
+            </>
+          ) : (
+            <>
+              <span className="is-tk-lbl">Starts in</span>
+              <TicketCountdown to={b.start} now={s.now} />
+              <p>{joinable ? "You can join now" : <>Join opens at <b>{opensAt}</b></>}</p>
+            </>
+          )}
+          <div className="is-tk-req">
+            <Info size={15} aria-hidden />
+            <span>
+              {live
+                ? left >= MIN_ATTEND
+                  ? <>Stay until at least {stayUntil} for it to count.</>
+                  : <>Too little time left to meet the {MIN_ATTEND}-min minimum. Book another slot after.</>
+                : <>Stay at least {MIN_ATTEND} of {b.durMin} min to unlock the test.</>}
+            </span>
           </div>
-        </div>
-        {!live && (
-          <div>
-            <div className="lbl">Starts in</div>
-            <div className="big"><Countdown to={b.start} /></div>
-          </div>
-        )}
-        <div className="row">
-          <Btn kind="light" disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Drona in a new tab)" : undefined}>
-            <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
-          </Btn>
-          <Btn kind="outline-w" disabled={!joinable} onClick={copy}><Copy size={16} /> Copy link</Btn>
-          <button className="btn ghost-w" onClick={() => update(brochure)}><DownloadSimple size={16} /> Brochure</button>
-        </div>
-        <div className="note">
-          {live
-            ? left >= MIN_ATTEND
-              ? <>Started {ago} min ago. Join now and stay until at least {stayUntil} for it to count.</>
-              : <>Started {ago} min ago. With {left} min left, this session can&apos;t meet the {MIN_ATTEND}-minute minimum. You can still listen in, then book another slot.</>
-            : joinable
-              ? <>You can join now. Join as <b>{s.student.name}</b> so your attendance is recorded.</>
-              : <>Join and Copy link open at {opensAt}, 15 minutes before the start.</>}
-          {!live && <span className="is-hero-req"><Info size={16} aria-hidden /> {requirement(b.durMin)}</span>}
         </div>
       </section>
 
