@@ -160,3 +160,52 @@
   .is-tk-acts .btn:first-child { grid-column: 1 / -1; }
   .is-tk-cd .seg { flex: 1; }
 }
+
+/* Before you join: icon rows */
+.is-prep { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.is-prep li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.4; }
+.is-prep-ic { flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--tint); color: var(--gd); display: grid; place-items: center; }
+@media (max-width: 640px) { .is-prep { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+/* Booked ticket: timer + attendance rule */
+.is-tk-stub { align-items: center; text-align: center; }
+.is-tk-stub .tk-timer { margin: 2px 0; }
+.is-tk-stub .tk-num { min-width: 58px; font-size: 30px; background: #ffffff1f; }
+.is-tk-must { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #fff; color: var(--ink); text-align: left; }
+.is-tk-must-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fff4d6; color: #8a5a00; display: grid; place-items: center; }
+.is-tk-must div { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.is-tk-must b { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.is-tk-must span { font-size: 12.5px; color: var(--m2); }
+
+/* Attendance rule: quieter treatment (overrides the white callout) */
+.is-tk-must { gap: 10px; margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: #ffffff14; border: 1px solid #ffffff26; color: #fff; }
+.is-tk-must-ic { width: auto; height: auto; background: none; color: #fff; opacity: .85; }
+.is-tk-must-ic svg { width: 16px; height: 16px; }
+.is-tk-must b { font-size: 13.5px; font-weight: 600; color: #fff; }
+.is-tk-must span { font-size: 12.5px; color: #fff; opacity: .8; }
+
+/* Stub: left-aligned, with breathing room before the attendance note */
+.is-tk-stub { align-items: flex-start; text-align: left; justify-content: flex-start; padding-top: 32px; }
+.is-tk-stub .tk-timer { justify-items: start; margin: 4px 0 2px; }
+.is-tk-stub .tk-unit { justify-self: center; }
+.is-tk-must { margin-top: 22px; }
+
+/* Stub: top aligns with the eyebrow, note's bottom aligns with the action buttons */
+@media (min-width: 761px) {
+  .is-tk-stub { padding-top: 28px; padding-bottom: 28px; }
+  .is-tk-must { margin-top: auto; }
+  .is-tk-stub > .is-tk-must { min-height: 46px; }
+}
+
+/* Live: real "LIVE" badge with a blinking red dot */
+.is-dot { background: #ff3b30; box-shadow: none; animation: is-blink 1.2s ease-in-out infinite; }
+.is-dot.lg { width: 12px; height: 12px; }
+@keyframes is-blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 #ff3b3088; } 50% { opacity: .35; box-shadow: 0 0 0 6px #ff3b3000; } }
+.is-tk-status.is-live-pill { background: #fff; color: #d92d20; letter-spacing: .06em; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .is-dot { animation: none; } }
+
+/* Live indicators: only the in-card pill blinks */
+.is-dot.static { animation: none; opacity: 1; box-shadow: none; }
+.tag:has(> .is-live-tag) { background: #d92d20; border-color: #d92d20; color: #fff; padding-left: 10px; padding-right: 12px; }
+.is-live-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.is-live-tag i { width: 7px; height: 7px; border-radius: 50%; background: #fff; display: inline-block; }

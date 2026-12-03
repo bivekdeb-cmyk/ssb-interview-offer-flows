@@ -6,19 +6,19 @@
 import React, { useEffect } from "react";
 import {
   ArrowRight, ArrowsClockwise, CaretDown, Info, ArrowSquareOut, BookOpen, Briefcase, CalendarCheck, ChatsCircle, CheckCircle, CircleNotch, Clock, Copy,
-  CurrencyInr, DownloadSimple, Headset, LinkedinLogo, Sparkle, UserCircle, VideoCamera, Icon,
+  CurrencyInr, DownloadSimple, Laptop, ChatCircleDots, UsersThree, Headset, LinkedinLogo, Sparkle, UserCircle, VideoCamera, Icon,
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, fmt, MIN, at, DAY } from "@/lib/model";
 import { PROGRAM } from "@/lib/program";
 import { Avatar, Btn, Card, Intro, Notice, Tag, Illus } from "@/components/ui";
 import { CtaBar, Countdown, copyText, talkToCounsellor } from "@/components/portal";
-import { Ticket, TicketTimer } from "@/components/ticket";
-import { InfoSlot, infoPhase, infoSlot, bookedSlot, slotEnd, visibleSlots, canReschedule, bookInfo, markInfoJoined, infoShort, LINK_MIN, SHOW_SLOTS, MIN_ATTEND } from "@/lib/slices/info";
+import { TicketTimer } from "@/components/ticket";
+import { InfoSlot, infoPhase, infoSlot, bookedSlot, slotEnd, visibleSlots, bookInfo, markInfoJoined, infoShort, LINK_MIN, SHOW_SLOTS, MIN_ATTEND } from "@/lib/slices/info";
 
 const INFO = PROGRAM.info;
 const FORMAT = INFO.format.join(" · ");
-const ICONS: Record<string, Icon> = { BookOpen, Briefcase, CurrencyInr, ChatsCircle };
+const ICONS: Record<string, Icon> = { BookOpen, Briefcase, CurrencyInr, ChatsCircle, Laptop, ChatCircleDots, UsersThree };
 
 const wdShort = (ms: number) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" }).format(ms);
 const wdLong = (ms: number) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long" }).format(ms);
@@ -44,7 +44,6 @@ export function InfoScreen() {
   if (p === "pick") return <Pick mode="new" />;
   if (p === "missed") return <Pick mode="missed" />;
   if (p === "short") return <Pick mode="short" />;
-  if (s.info.picking && canReschedule(s)) return <Pick mode="switch" />;
   return <Booked />;
 }
 
@@ -116,7 +115,11 @@ function WhatYouGet() {
 function BeforeYouJoin() {
   return (
     <Card title="Before you join">
-      <ul className="is-bullets">{INFO.beforeYouJoin.map((t) => <li key={t}>{t}</li>)}</ul>
+      <ul className="is-prep">
+        {INFO.beforeYouJoin.map((x) => { const Ic = ICONS[x.icon] ?? Info; return (
+          <li key={x.text}><span className="is-prep-ic"><Ic size={18} /></span><span>{x.text}</span></li>
+        ); })}
+      </ul>
     </Card>
   );
 }
@@ -138,29 +141,6 @@ function WhatToExpect() {
   );
 }
 
-function RescheduleDialog() {
-  const { update } = useStore();
-  const close = () => update((d) => { d.info.confirm = false; });
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <div className="scrim" onClick={close}>
-      <div className="modal is-modal" role="dialog" aria-modal aria-labelledby="is-rs-t" aria-describedby="is-rs-d" onClick={(e) => e.stopPropagation()}>
-        <h3 id="is-rs-t" style={{ fontSize: 18 }}>Reschedule your info session?</h3>
-        <p id="is-rs-d" style={{ fontSize: 14 }}>Rescheduling may delay your admission process. The next steps unlock only after you attend a session.</p>
-        <p className="muted" style={{ fontSize: 13 }}>Your current slot stays booked until you pick a new one.</p>
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Btn kind="secondary" onClick={close} autoFocus>Keep my slot</Btn>
-          <Btn onClick={() => update((d) => { d.info.confirm = false; d.info.picking = true; d.info.sel = null; })}><ArrowsClockwise size={16} /> Yes, reschedule</Btn>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ======================================================================
 // Before booking: pick a slot (also rescheduling and "missed → book again")
@@ -288,7 +268,6 @@ function HostCard({ b }: { b: InfoSlot }) {
           </button>
         </div>
       </div>
-      <p className="is-host-d">{h.details}</p>
     </section>
   );
 }
@@ -301,7 +280,6 @@ function Booked() {
   const live = p === "live";
   const joinable = p === "open" || live;
   const opensAt = `${fmt.time(b.start - LINK_MIN * MIN)} IST`;
-  const resched = () => update((d) => { d.info.confirm = true; });
   const copy = () => { copyText(I.booked!.joinLink).then((ok) => update((d) => { d.ui.toast = { text: ok ? "Join link copied" : d.info.booked!.joinLink }; })); };
   const ago = Math.max(1, Math.floor((s.now - b.start) / MIN));
   const left = Math.floor((slotEnd(b) - s.now) / MIN);
@@ -312,60 +290,73 @@ function Booked() {
       <Intro
         title={live ? "Your info session is live" : keepTime(`Booked for ${infoShort(b.start)}`)}
         sub={FORMAT}
-        status={live ? "● Live now" : joinable ? "Join open" : "Booked"}
+        status={live ? undefined : joinable ? "Join open" : "Booked"}
         tone="green"
       />
 
-      <Ticket
-        label="Your info session"
-        eyebrow={b.title}
-        status={live ? <><i className="tk-dot" /> Live now</> : joinable ? "Join open" : <><CheckCircle size={14} weight="fill" /> Confirmed</>}
-        title={`${wdLong(b.start)}, ${dayNum(b.start)} ${mon(b.start)}`}
-        sub={range(b)}
-        tone={live ? "live" : undefined}
-        actions={<>
-          <Btn kind="light" disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Drona in a new tab)" : undefined}>
-            <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
-          </Btn>
-          <Btn kind="outline-w" disabled={!joinable} onClick={copy}><Copy size={16} /> Copy link</Btn>
-          <button className="btn ghost-w" onClick={() => update(brochure)}><DownloadSimple size={16} /> Brochure</button>
-        </>}
-        panel={live
-          ? { label: "Happening now", body: <span className="tk-live"><i className="tk-dot lg" /> Live</span>, caption: <>Started {ago} min ago · ends {fmt.time(slotEnd(b))} IST</> }
-          : { label: "Starts in", body: <TicketTimer to={b.start} now={s.now} label="Starts in" />, caption: joinable ? "You can join now" : <>Join opens at <b>{opensAt}</b></> }}
-        foot={live
-          ? left >= MIN_ATTEND
-            ? { title: `Stay until at least ${stayUntil}`, text: "for your attendance to count and unlock the test." }
-            : { title: `Too little time left to meet the ${MIN_ATTEND}-minute minimum.`, text: "You can listen in, then book another slot." }
-          : { title: `Attend at least ${MIN_ATTEND} of the ${b.durMin} minutes`, text: "to unlock the test. It's required to move ahead." }}
-      >
-        <div className="tk-person">
-          {b.host ? <Avatar src={b.host.photo} size={44} /> : <span className="tk-ph"><UserCircle size={26} /></span>}
-          <div className="tk-person-t">
-            <small>Hosted by</small>
-            <b>{b.host ? b.host.name : "Host to be confirmed"}</b>
-            <span>{b.host ? b.host.position : "We'll add the host before the session."}</span>
+      <section className={`is-ticket${live ? " live" : ""}`} aria-label="Your info session">
+        <div className="is-tk-main">
+          <div className="is-tk-top">
+            <span className="is-tk-eyebrow">{b.title}</span>
+            <span className={`is-tk-status${live ? " is-live-pill" : ""}`}>{live ? <><i className="is-dot" /> LIVE</> : joinable ? "Join open" : <><CheckCircle size={14} weight="fill" /> Confirmed</>}</span>
+          </div>
+          <div className="is-tk-date">
+            <span className="is-tk-day">{wdLong(b.start)}, {dayNum(b.start)} {mon(b.start)}</span>
+            <span className="is-tk-time">{range(b)}</span>
+          </div>
+          <div className="is-tk-host">
+            {b.host ? <Avatar src={b.host.photo} size={44} /> : <span className="is-hero-ph"><UserCircle size={26} /></span>}
+            <div className="is-tk-host-t">
+              <span>Hosted by</span>
+              <b>{b.host ? b.host.name : "Host to be confirmed"}</b>
+              {b.host ? <small>{b.host.position}</small> : <small>We&apos;ll add the host before the session.</small>}
+            </div>
+          </div>
+          <div className="is-tk-acts">
+            <Btn kind="light" disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Drona in a new tab)" : undefined}>
+              <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
+            </Btn>
+            <Btn kind="outline-w" disabled={!joinable} onClick={copy}><Copy size={16} /> Copy link</Btn>
+            <button className="btn ghost-w" onClick={() => update(brochure)}><DownloadSimple size={16} /> Brochure</button>
           </div>
         </div>
-      </Ticket>
+        <div className="is-tk-stub">
+          {live ? (
+            <>
+              <span className="is-tk-lbl">Happening now</span>
+              <div className="is-tk-live">Live</div>
+              <p>Started {ago} min ago · ends {fmt.time(slotEnd(b))} IST</p>
+            </>
+          ) : (
+            <>
+              <span className="is-tk-lbl">Starts in</span>
+              <TicketTimer to={b.start} now={s.now} label="Starts in" />
+              <p>{joinable ? "You can join now" : <>Join opens at <b>{opensAt}</b></>}</p>
+            </>
+          )}
+          <div className="is-tk-must">
+            <span className="is-tk-must-ic"><Info size={16} /></span>
+            <div>
+              {live
+                ? left >= MIN_ATTEND
+                  ? <><b>Stay until {stayUntil}</b><span>Required to unlock the test</span></>
+                  : <><b>Too late to count today</b><span>Less than {MIN_ATTEND} min left. Book another slot.</span></>
+                : <><b>Attend {MIN_ATTEND} of {b.durMin} min</b><span>Required to unlock the test</span></>}
+            </div>
+          </div>
+        </div>
+      </section>
 
       <HostCard b={b} />
       <WhatToExpect />
       {!live && <BeforeYouJoin />}
 
-      {canReschedule(s) && (
-        <Card title="Can't make it?" sub="Reschedule to another slot.">
-          <div className="row"><Btn kind="secondary" onClick={resched}><ArrowsClockwise size={16} /> Reschedule</Btn></div>
-        </Card>
-      )}
 
       <CtaBar title={live ? "Your info session is live" : "Attend an info session"} sub={live ? `Ends at ${fmt.time(slotEnd(b))} IST` : keepTime(`Booked: ${infoShort(b.start)}`)}>
-        {canReschedule(s) && <Btn kind="secondary" onClick={resched}>Reschedule</Btn>}
         <Btn disabled={!joinable} title={joinable ? undefined : `Opens at ${opensAt}`} onClick={() => update(joinAction)}>
           <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
         </Btn>
       </CtaBar>
-      {I.confirm && <RescheduleDialog />}
     </>
   );
 }

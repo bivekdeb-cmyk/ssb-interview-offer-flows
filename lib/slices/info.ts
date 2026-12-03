@@ -117,7 +117,8 @@ export function infoPhase(s: State): InfoPhase {
 /** Attendance date for later steps (the test deadline counts from it); null until the step is done. */
 export const infoAttendedAt = (s: State) =>
   infoPhase(s) === "done" ? s.info.attendedAt ?? bookedSlot(s)?.start ?? s.now : null;
-export const canReschedule = (s: State) => ["booked", "open"].includes(infoPhase(s));
+/** v2.1: reschedule removed (business decision). */
+export const canReschedule = (_s: State) => false;
 
 export function infoStep(s: State): StepInfo {
   const p = infoPhase(s);
@@ -216,8 +217,6 @@ export const INFO_SCENARIOS: Scenario[] = [
   { id: "06b", group: G, title: "Booked, host to be confirmed", rule: "v2: no instructor on the event yet, so 'Host to be confirmed'", route: "/dashboard", added: true, build: (s) => { bookE(s, "e4"); s.info.slots[3].host = null; } },
   { id: "07", group: G, title: "Join window open", rule: "v2: 15 min before: Join and Copy link enabled, countdown still shown", route: "/dashboard", build: (s) => { bookE(s, "e1"); s.now = at(0, 17, 48); } },
   { id: "07a", group: G, title: "Session live", rule: "v2: countdown hidden, Join and Copy link stay active", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.now = at(0, 18, 6); } },
-  { id: "08a", group: G, title: "Reschedule confirm", rule: "v2: no reschedule cap; confirm warns it may delay admission, then back to slot selection; toast says the team was notified", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.info.confirm = true; } },
-  { id: "08", group: G, title: "Rescheduling: pick a new slot", rule: "v2: after confirming, slot selection with the current booking noted; Keep my slot cancels", route: "/dashboard", build: (s) => { bookE(s, "e1"); s.info.picking = true; } },
   { id: "07f", group: G, title: "Joined, below minimum attendance", rule: "v2.1: joined but stayed under the minimum (20 min) → banner 'You left before the minimum attendance (20 min). Book another slot to continue.' and slots reopen, same pattern as missed", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.now = at(0, 18, 45); leftEarly(s); } },
   { id: "07d", group: G, title: "Missed session", rule: "v2: banner 'You missed your info session. Please book another slot.' and slots reopen; no recordings", route: "/dashboard", added: true, build: (s) => { bookE(s, "e1"); s.now = at(0, 18, 45); } },
   { id: "04", group: G, title: "No slots available", rule: "v2: empty state with Talk to your counsellor (no notify-me)", route: "/dashboard", build: (s) => { s.info.slots = []; } },

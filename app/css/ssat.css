@@ -180,3 +180,53 @@
   .ss-hero .when { font-size: 22px; }
   .ss-hero-meta { font-size: 13px; }
 }
+
+/* Test step: plain card (no hero) */
+.ss-test { display: flex; flex-direction: column; gap: 16px; }
+.ss-test-row { display: flex; align-items: center; gap: 16px; }
+.ss-test-ic { flex: none; width: 48px; height: 48px; border-radius: 12px; background: var(--tint); color: var(--gd); display: grid; place-items: center; }
+.ss-test-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ss-test-lbl { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--m2); }
+.ss-test-t b { font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.ss-test .ss-left { margin: 2px 0 0; background: var(--tint); color: var(--gd); }
+.ss-test .ss-left.urgent { background: var(--ambBg); color: var(--amb); }
+.ss-test-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--m2); }
+.ss-test-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.ss-test-note { margin: 0; font-size: 13px; color: var(--mut); }
+@media (max-width: 640px) {
+  .ss-test-row { flex-wrap: wrap; align-items: flex-start; }
+  .ss-test-row .btn { flex: 1 1 100%; justify-content: center; }
+  .ss-test-meta { flex-direction: column; gap: 8px; }
+}
+
+/* Test card: same simple layout, flat green */
+.ss-test { padding: 24px 28px; border-radius: 14px; background: #187a4c; color: #fff; }
+.ss-test-ic { background: #ffffff1f; color: #fff; }
+.ss-test-lbl { color: #fff; opacity: .8; }
+.ss-test-t b { color: #fff; font-size: 22px; }
+.ss-test .ss-left { background: #ffffff21; color: #fff; }
+.ss-test .ss-left.urgent { background: #fff4d6; color: #8a5a00; }
+.ss-test .btn.light { background: #fff; color: var(--gd); border-color: #fff; padding: 11px 20px; }
+.ss-test-meta { border-top-color: #ffffff33; color: #fff; }
+.ss-test-meta span { opacity: .92; }
+.ss-test-note { color: #fff; opacity: .78; }
+@media (max-width: 640px) { .ss-test { padding: 20px; } .ss-test-t b { font-size: 19px; } }
+
+/* Test card: cleaner alignment and spacing */
+.ss-test { padding: 28px 32px; gap: 22px; }
+.ss-test-row { align-items: flex-start; gap: 18px; }
+.ss-test-ic { width: 44px; height: 44px; border-radius: 10px; margin-top: 2px; }
+.ss-test-t { gap: 0; }
+.ss-test-lbl { font-size: 11.5px; letter-spacing: .08em; line-height: 1; margin: 2px 0 10px; }
+.ss-test-t b { font-size: 22px; line-height: 1.2; }
+.ss-test .ss-left { margin: 12px 0 0; padding: 5px 12px; font-size: 13px; }
+.ss-test-row > .btn { align-self: center; flex: none; }
+.ss-test-meta { padding-top: 18px; gap: 10px 24px; }
+.ss-test-note { margin-top: -8px; }
+@media (max-width: 640px) {
+  .ss-test { padding: 22px 20px; gap: 18px; }
+  .ss-test-row { gap: 14px; }
+  .ss-test-row { flex-direction: column; align-items: stretch; }
+  .ss-test-row > .btn { flex: none; align-self: stretch; justify-content: center; padding: 12px 16px; }
+  .ss-test-t b { font-size: 19px; }
+}

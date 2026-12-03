@@ -58,7 +58,7 @@ export function KV({ rows }: { rows: [React.ReactNode, React.ReactNode, string?]
   );
 }
 
-export function Intro({ title, sub, status, tone }: { title: React.ReactNode; sub?: React.ReactNode; status?: string; tone?: Tone }) {
+export function Intro({ title, sub, status, tone }: { title: React.ReactNode; sub?: React.ReactNode; status?: React.ReactNode; tone?: Tone }) {
   return (
     <div className="intro">
       <div>

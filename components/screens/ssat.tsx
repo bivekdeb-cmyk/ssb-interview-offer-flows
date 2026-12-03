@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowClockwise, ArrowRight, ArrowSquareOut, Bank, CalendarX, Check, CheckCircle, CircleNotch, Compass, CreditCard, DownloadSimple, EnvelopeSimple,
-  Exam, Headset, Hourglass, Laptop, LockSimple, Monitor, Phone, QrCode, Receipt, ShieldCheck, SpeakerSlash, Webcam, WifiHigh, X,
+  Clock, Exam, Headset, Hourglass, Laptop, ListChecks, LockSimple, Repeat, Monitor, Phone, QrCode, Receipt, ShieldCheck, SpeakerSlash, Webcam, WifiHigh, X,
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, fmt, toast } from "@/lib/model";
@@ -13,7 +13,6 @@ import {
 } from "@/lib/slices/ssat";
 import { Btn, Card, Intro, Notice } from "@/components/ui";
 import { CtaBar } from "@/components/portal";
-import { Ticket, TicketTimer } from "@/components/ticket";
 
 const T = PROGRAM.test;
 const EXT = T.extension;
@@ -159,18 +158,28 @@ function Ready() {
           Your test closes at {fmt.time(dl)} IST {tonight ? "tonight" : `on ${fmt.date(dl)}`}. Start by {fmt.time(startBy)} IST to get the full {SSAT_MIN} minutes.
         </Notice>
       )}
-      <Ticket
-        label="Your test"
-        eyebrow={`${T.name} · online test`}
-        status={dl ? (urgent ? "Due soon" : s.ssat.ext ? "Deadline extended" : "Not started") : "Not started"}
-        title={dl ? <>{s.ssat.ext ? "Extended deadline: " : "Take it by "}{fmt.date(dl)}</> : `${SSAT_MIN}-minute online test`}
-        sub={dl ? `${fmt.time(dl)} IST · ${SSAT_MIN} minutes, one sitting` : `${SSAT_MIN} minutes, one sitting`}
-        actions={<Btn kind="light" onClick={start}><ArrowSquareOut size={16} /> Start test</Btn>}
-        panel={dl ? { label: "Time left", body: <TicketTimer to={dl} now={s.now} label="Time left" />, caption: urgent && startBy ? <>Start by <b>{fmt.time(startBy)} IST</b> for the full {SSAT_MIN} min</> : <>Closes {fmt.date(dl)}, {fmt.time(dl)} IST</>, urgent } : undefined}
-        foot={{ title: "One attempt, no retakes.", text: "The test opens in a new tab and the timer can't be paused once it starts." }}
-      >
-        <div className="tk-meta">{T.sections.map((x) => <span key={x}>{x}</span>)}</div>
-      </Ticket>
+      <section className="ss-test" aria-label="Your test">
+        <div className="ss-test-row">
+          <div className="ss-test-t">
+            {dl ? (
+              <>
+                <span className="ss-test-lbl">{s.ssat.ext ? "Extended deadline" : "Take the test by"}</span>
+                <b>{when(dl)}</b>
+                <span className={`ss-left${urgent ? " urgent" : ""}`}><Hourglass size={14} /> {timeLeft(dl - s.now)}</span>
+              </>
+            ) : (
+              <b>{SSAT_MIN}-minute online test</b>
+            )}
+          </div>
+          <Btn kind="light" onClick={start}><ArrowSquareOut size={16} /> Start test</Btn>
+        </div>
+        <div className="ss-test-meta">
+          <span><Clock size={15} /> {SSAT_MIN} minutes, one sitting</span>
+          <span><ListChecks size={15} /> {T.sections.join(" · ")}</span>
+          <span><Repeat size={15} /> One attempt, no retakes</span>
+        </div>
+        <p className="ss-test-note">The test opens in a new tab. The timer starts as soon as it opens and can&apos;t be paused.</p>
+      </section>
       <PracticeBanner />
       <Details status="Not started" deadline attempts={ONE_ATTEMPT} />
       {s.ssat.ext && <ExtensionReceipt />}

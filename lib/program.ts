@@ -24,11 +24,11 @@ export const PROGRAM = {
       ] as Point[],
     },
     beforeYouJoin: [
-      "Join from a laptop or phone with a stable connection",
-      "Keep 2–3 questions ready for the Q&A",
-      "Skim the brochure",
-      "Parents are welcome to join with you",
-    ],
+      { icon: "Laptop", text: "Join from a laptop or phone with a stable connection" },
+      { icon: "ChatCircleDots", text: "Keep 2–3 questions ready for the Q&A" },
+      { icon: "BookOpen", text: "Skim the brochure" },
+      { icon: "UsersThree", text: "Parents are welcome to join with you" },
+    ] as { icon: string; text: string }[],
     /** Rendered as-is, as if pulled from the event's About / description field. */
     whatToExpect:
       "A 30-minute live session on Drona with the admissions team.\n\n" +

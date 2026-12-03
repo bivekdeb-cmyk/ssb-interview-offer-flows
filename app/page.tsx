@@ -34,7 +34,7 @@ const CHANGES: [string, string[]][] = [
     "Next 2 slots, “Show more slots” up to 5 · time most prominent · no seats left / slot filled",
     "Brochure moves to the banner · no host info before booking",
     "Booked: countdown card, Join and Copy link disabled until 15 min before",
-    "Reschedule without a cap, with a confirm step · missed session reopens slots · no recordings",
+    "No reschedule (removed in round 2) · missed session reopens slots · no recordings",
     "Attended / joined / confirming screens removed: the applicant moves on automatically",
   ]],
   ["Test", [
