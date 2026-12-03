@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./css/portal.css";
+import "./css/ticket.css";
 import "./css/info.css";
 import "./css/ssat.css";
 import "./css/fee.css";

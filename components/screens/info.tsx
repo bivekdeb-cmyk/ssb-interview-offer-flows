@@ -13,6 +13,7 @@ import { State, fmt, MIN, at, DAY } from "@/lib/model";
 import { PROGRAM } from "@/lib/program";
 import { Avatar, Btn, Card, Intro, Notice, Tag, Illus } from "@/components/ui";
 import { CtaBar, Countdown, copyText, talkToCounsellor } from "@/components/portal";
+import { Ticket, TicketTimer } from "@/components/ticket";
 import { InfoSlot, infoPhase, infoSlot, bookedSlot, slotEnd, visibleSlots, canReschedule, bookInfo, markInfoJoined, infoShort, LINK_MIN, SHOW_SLOTS, MIN_ATTEND } from "@/lib/slices/info";
 
 const INFO = PROGRAM.info;
@@ -292,22 +293,6 @@ function HostCard({ b }: { b: InfoSlot }) {
   );
 }
 
-function TicketCountdown({ to, now }: { to: number; now: number }) {
-  const ms = Math.max(0, to - now);
-  const d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / (60 * MIN)), m = Math.floor((ms % (60 * MIN)) / MIN), sec = Math.floor((ms % MIN) / 1000);
-  const parts: [number, string][] = d > 0 ? [[d, "days"], [h, "hrs"], [m, "min"]] : [[h, "hrs"], [m, "min"], [sec, "sec"]];
-  return (
-    <div className="is-tk-cd" role="timer" aria-label={`Starts in ${parts.map(([v, l]) => `${v} ${l}`).join(" ")}`}>
-      {parts.map(([v, l], i) => (
-        <React.Fragment key={l}>
-          {i > 0 && <span className="sep" aria-hidden>:</span>}
-          <span className="seg"><b>{String(v).padStart(2, "0")}</b><small>{l}</small></span>
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
-
 function Booked() {
   const { s, update } = useStore();
   const I = s.info;
@@ -331,58 +316,38 @@ function Booked() {
         tone="green"
       />
 
-      <section className={`is-ticket${live ? " live" : ""}`} aria-label="Your info session">
-        <div className="is-tk-main">
-          <div className="is-tk-top">
-            <span className="is-tk-eyebrow">{b.title}</span>
-            <span className="is-tk-status">{live ? <><i className="is-dot" /> Live now</> : joinable ? "Join open" : <><CheckCircle size={14} weight="fill" /> Confirmed</>}</span>
-          </div>
-          <div className="is-tk-date">
-            <span className="is-tk-day">{wdLong(b.start)}, {dayNum(b.start)} {mon(b.start)}</span>
-            <span className="is-tk-time">{range(b)}</span>
-          </div>
-          <div className="is-tk-host">
-            {b.host ? <Avatar src={b.host.photo} size={44} /> : <span className="is-hero-ph"><UserCircle size={26} /></span>}
-            <div className="is-tk-host-t">
-              <span>Hosted by</span>
-              <b>{b.host ? b.host.name : "Host to be confirmed"}</b>
-              {b.host ? <small>{b.host.position}</small> : <small>We&apos;ll add the host before the session.</small>}
-            </div>
-          </div>
-          <div className="is-tk-acts">
-            <Btn kind="light" disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Drona in a new tab)" : undefined}>
-              <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
-            </Btn>
-            <Btn kind="outline-w" disabled={!joinable} onClick={copy}><Copy size={16} /> Copy link</Btn>
-            <button className="btn ghost-w" onClick={() => update(brochure)}><DownloadSimple size={16} /> Brochure</button>
-          </div>
-        </div>
-        <div className="is-tk-stub">
-          {live ? (
-            <>
-              <span className="is-tk-lbl">Happening now</span>
-              <div className="is-tk-live"><i className="is-dot lg" /> Live</div>
-              <p>Started {ago} min ago · ends {fmt.time(slotEnd(b))} IST</p>
-            </>
-          ) : (
-            <>
-              <span className="is-tk-lbl">Starts in</span>
-              <TicketCountdown to={b.start} now={s.now} />
-              <p>{joinable ? "You can join now" : <>Join opens at <b>{opensAt}</b></>}</p>
-            </>
-          )}
-          <div className="is-tk-req">
-            <Info size={15} aria-hidden />
-            <span>
-              {live
-                ? left >= MIN_ATTEND
-                  ? <>Stay until at least {stayUntil} for it to count.</>
-                  : <>Too little time left to meet the {MIN_ATTEND}-min minimum. Book another slot after.</>
-                : <>Stay at least {MIN_ATTEND} of {b.durMin} min to unlock the test.</>}
-            </span>
+      <Ticket
+        label="Your info session"
+        eyebrow={b.title}
+        status={live ? <><i className="tk-dot" /> Live now</> : joinable ? "Join open" : <><CheckCircle size={14} weight="fill" /> Confirmed</>}
+        title={`${wdLong(b.start)}, ${dayNum(b.start)} ${mon(b.start)}`}
+        sub={range(b)}
+        tone={live ? "live" : undefined}
+        actions={<>
+          <Btn kind="light" disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Drona in a new tab)" : undefined}>
+            <VideoCamera size={16} /> Join session {joinable && <ArrowSquareOut size={14} />}
+          </Btn>
+          <Btn kind="outline-w" disabled={!joinable} onClick={copy}><Copy size={16} /> Copy link</Btn>
+          <button className="btn ghost-w" onClick={() => update(brochure)}><DownloadSimple size={16} /> Brochure</button>
+        </>}
+        panel={live
+          ? { label: "Happening now", body: <span className="tk-live"><i className="tk-dot lg" /> Live</span>, caption: <>Started {ago} min ago · ends {fmt.time(slotEnd(b))} IST</> }
+          : { label: "Starts in", body: <TicketTimer to={b.start} now={s.now} label="Starts in" />, caption: joinable ? "You can join now" : <>Join opens at <b>{opensAt}</b></> }}
+        foot={live
+          ? left >= MIN_ATTEND
+            ? { title: `Stay until at least ${stayUntil}`, text: "for your attendance to count and unlock the test." }
+            : { title: `Too little time left to meet the ${MIN_ATTEND}-minute minimum.`, text: "You can listen in, then book another slot." }
+          : { title: `Attend at least ${MIN_ATTEND} of the ${b.durMin} minutes`, text: "to unlock the test. It's required to move ahead." }}
+      >
+        <div className="tk-person">
+          {b.host ? <Avatar src={b.host.photo} size={44} /> : <span className="tk-ph"><UserCircle size={26} /></span>}
+          <div className="tk-person-t">
+            <small>Hosted by</small>
+            <b>{b.host ? b.host.name : "Host to be confirmed"}</b>
+            <span>{b.host ? b.host.position : "We'll add the host before the session."}</span>
           </div>
         </div>
-      </section>
+      </Ticket>
 
       <HostCard b={b} />
       <WhatToExpect />

@@ -13,6 +13,7 @@ import {
 } from "@/lib/slices/ssat";
 import { Btn, Card, Intro, Notice } from "@/components/ui";
 import { CtaBar } from "@/components/portal";
+import { Ticket, TicketTimer } from "@/components/ticket";
 
 const T = PROGRAM.test;
 const EXT = T.extension;
@@ -158,27 +159,18 @@ function Ready() {
           Your test closes at {fmt.time(dl)} IST {tonight ? "tonight" : `on ${fmt.date(dl)}`}. Start by {fmt.time(startBy)} IST to get the full {SSAT_MIN} minutes.
         </Notice>
       )}
-      <section className="hero ss-hero">
-        <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
-          <span className="hero-ic"><Exam size={24} /></span>
-          <div>
-            {dl ? (
-              <>
-                <div className="lbl">{s.ssat.ext ? "Extended deadline" : "Take the test by"}</div>
-                <div className="when">{when(dl)}</div>
-                <div className={`ss-left${urgent ? " urgent" : ""}`}><Hourglass size={14} /> {timeLeft(dl - s.now)}</div>
-              </>
-            ) : (
-              <div className="when">{SSAT_MIN}-minute online test</div>
-            )}
-            <div className="ss-hero-meta">{SSAT_MIN} minutes, one sitting · {T.sections.join(" · ")}</div>
-          </div>
-        </div>
-        <div className="row">
-          <Btn kind="light" onClick={start}><ArrowSquareOut size={16} /> Start test</Btn>
-        </div>
-        <div className="note">The test opens in a new tab. The timer starts as soon as it opens and can&apos;t be paused. You get one attempt.</div>
-      </section>
+      <Ticket
+        label="Your test"
+        eyebrow={`${T.name} · online test`}
+        status={dl ? (urgent ? "Due soon" : s.ssat.ext ? "Deadline extended" : "Not started") : "Not started"}
+        title={dl ? <>{s.ssat.ext ? "Extended deadline: " : "Take it by "}{fmt.date(dl)}</> : `${SSAT_MIN}-minute online test`}
+        sub={dl ? `${fmt.time(dl)} IST · ${SSAT_MIN} minutes, one sitting` : `${SSAT_MIN} minutes, one sitting`}
+        actions={<Btn kind="light" onClick={start}><ArrowSquareOut size={16} /> Start test</Btn>}
+        panel={dl ? { label: "Time left", body: <TicketTimer to={dl} now={s.now} label="Time left" />, caption: urgent && startBy ? <>Start by <b>{fmt.time(startBy)} IST</b> for the full {SSAT_MIN} min</> : <>Closes {fmt.date(dl)}, {fmt.time(dl)} IST</>, urgent } : undefined}
+        foot={{ title: "One attempt, no retakes.", text: "The test opens in a new tab and the timer can't be paused once it starts." }}
+      >
+        <div className="tk-meta">{T.sections.map((x) => <span key={x}>{x}</span>)}</div>
+      </Ticket>
       <PracticeBanner />
       <Details status="Not started" deadline attempts={ONE_ATTEMPT} />
       {s.ssat.ext && <ExtensionReceipt />}
