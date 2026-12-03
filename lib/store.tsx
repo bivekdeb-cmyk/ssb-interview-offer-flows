@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { State, initialState } from "./model";
 import { buildScenario, JUMPS } from "./scenarios";
 
-const KEY = "ssb-ug-bba-v1";
+const KEY = "ssb-ug-bba-v2";
 
 export type Device = "web" | "mweb";
 export type TimeJump = string;

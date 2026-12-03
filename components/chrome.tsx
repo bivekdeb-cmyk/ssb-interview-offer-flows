@@ -43,7 +43,7 @@ export function TopNav() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/ssb-mark.svg" width={22} height={30} alt="" />
         <div>
-          <b>SSB · UG (BBA) Admissions</b>
+          <b>SSB · UG Admissions <span className="vtag">v2 · post design review</span></b>
           <small>Dashboard &amp; application · interactive prototype</small>
         </div>
       </div>
