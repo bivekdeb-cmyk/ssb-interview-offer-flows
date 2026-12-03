@@ -297,7 +297,7 @@ export const EXTRA_SCENARIOS: Scenario[] = [
   { id: "90", group: G_SUB, title: "Submitted application (review view)", rule: "One success panel → Pay application fee · ₹1,000", route: "/application",
     build: submitted },
   { id: "90a", group: G_SUB, title: "Submitted, revisit after paying", rule: "Slim “view only” banner, no CTA", route: "/application", added: true,
-    build: (s) => { submitted(s); s.app.submittedAt = s.now - 2 * DAY; s.fee.status = "paid"; s.fee.paidAt = s.now - DAY; } },
+    build: (s) => { submitted(s); s.app.submittedAt = s.now - 2 * DAY; s.video.submittedAt = s.now - 2 * DAY - 40 * MIN; s.fee.status = "paid"; s.fee.paidAt = s.now - DAY; } },
   { id: "91", group: G_SUB, title: "Section is read-only", rule: "Answers shown as text; sidebar links still work", route: "/application",
     build: (s) => { submitted(s); s.ui.section = "academic"; } },
   { id: "91a", group: G_SUB, title: "Extracurriculars read-only", rule: "Definition list, “Not provided” for empty fields", route: "/application", added: true,

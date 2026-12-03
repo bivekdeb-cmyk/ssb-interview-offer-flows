@@ -46,6 +46,17 @@
 .is-inline { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--amb); text-decoration: underline; text-underline-offset: 2px; }
 .is-inline.ok { color: var(--gd); }
 
+/* screen-reader-only text (slot date inside each card) */
+.is-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* 02a: Booking… keeps the primary look instead of the pale disabled style */
+.btn.primary[aria-busy="true"]:disabled { background: var(--g); border-color: var(--g); color: #fff; opacity: .85; cursor: progress; }
+
+/* 02b: brief highlight on the booking banner after booking */
+.is-hero.is-flash { animation: is-flash 1.6s ease-out 1; }
+@keyframes is-flash { 0% { outline: 3px solid var(--g); outline-offset: 3px; } 100% { outline: 3px solid transparent; outline-offset: 3px; } }
+.is-hero .when:focus { outline: none; }
+
 /* busy spinner */
 .is-spin { animation: is-spin 0.9s linear infinite; }
 @keyframes is-spin { to { transform: rotate(360deg); } }
@@ -116,6 +127,7 @@
   .is-rem { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; }
   .is-rem .ico { width: 36px; height: 36px; }
   .is-check { padding: 10px 12px; font-size: 13px; flex-wrap: wrap; }
+  .is-check > span { flex: 1 1 0; min-width: 0; }
   .is-check-link { margin-left: 30px; }
   .is-empty { padding: 24px 16px; }
   .is-empty h3 { font-size: 19px; }

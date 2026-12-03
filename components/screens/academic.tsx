@@ -44,7 +44,7 @@ function goTo(key: string) {
 }
 
 // ---------- small field primitives ----------
-function F({ id, label, req, opt, help, err, children }: { id: string; label: string; req?: boolean; opt?: boolean; help?: React.ReactNode; err?: string; children: React.ReactNode }) {
+function F({ id, label, req, opt, help, err, after, children }: { id: string; label: string; req?: boolean; opt?: boolean; help?: React.ReactNode; err?: string; after?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className={`field ac-f${err ? " err" : ""}`} id={`f-${id}`}>
       <label htmlFor={`i-${id}`}>
@@ -58,6 +58,7 @@ function F({ id, label, req, opt, help, err, children }: { id: string; label: st
       ) : help ? (
         <span className="help" id={`h-${id}`}>{help}</span>
       ) : null}
+      {after}
     </div>
   );
 }
@@ -69,7 +70,8 @@ function ScoreInput({ id, label, score, err, req, opt, onChange, onBlur, help }:
 }) {
   const sug = err ? scoreSuggestion(score) : null;
   return (
-    <F id={id} label={label} req={req} opt={opt} err={err} help={help ?? (score.type === "pct" ? "As printed, e.g. 92.4" : `e.g. 9.2 out of ${score.outOf}`)}>
+    <F id={id} label={label} req={req} opt={opt} err={err} help={help ?? (score.type === "pct" ? "As printed, e.g. 92.4" : `e.g. 9.2 out of ${score.outOf}`)}
+      after={sug ? <button type="button" className="linkbtn ac-sug" onClick={() => onChange({ ...score, value: sug })}>Use {sug}%</button> : null}>
       <div className="ac-score">
         <div className="seg ac-type" role="radiogroup" aria-label={`${label}: score type`}>
           {(["pct", "cgpa"] as const).map((t) => (
@@ -101,11 +103,6 @@ function ScoreInput({ id, label, score, err, req, opt, onChange, onBlur, help }:
           </label>
         )}
       </div>
-      {sug && (
-        <button type="button" className="linkbtn ac-sug" onClick={() => onChange({ ...score, value: sug })}>
-          Use {sug}%
-        </button>
-      )}
     </F>
   );
 }
@@ -269,7 +266,7 @@ function UploadField({ cid, readOnly }: { cid: ClassId; readOnly?: boolean }) {
                 <b><span className="ac-desk">Drop your file here</span><span className="ac-mob">Choose a file</span></b>
                 <span className="muted small"><span className="ac-desk">or attach it from your device</span><span className="ac-mob">from your files, photos or camera</span></span>
                 <div className="row" style={{ justifyContent: "center" }}>
-                  <Btn kind="secondary" sm onClick={browse} aria-label={`Upload ${who} ${label.toLowerCase()}`}>Browse files</Btn>
+                  <Btn kind="secondary" sm onClick={browse} aria-label={`Upload ${who} ${label.toLowerCase()}`} aria-describedby={err ? `e-${key}` : undefined}>Browse files</Btn>
                   <Btn kind="secondary" sm className="ac-mob-btn" onClick={() => cam.current?.click()}><Camera size={14} /> Take photo</Btn>
                 </div>
                 <span className="muted small">PDF, JPG or PNG · up to 5 MB</span>
@@ -279,17 +276,17 @@ function UploadField({ cid, readOnly }: { cid: ClassId; readOnly?: boolean }) {
         </>
       )}
       {up.rejected && !f ? (
-        <span className="help ac-errmsg">
+        <span className="help ac-errmsg" id={`e-${key}`}>
           <WarningCircle size={14} weight="fill" />{" "}
           {up.rejected.reason === "too_large" ? "Try a PDF compressor, or take a clear photo instead." : up.rejected.reason === "wrong_type" ? "Upload a PDF, JPG or PNG." : "Choose another file."}
         </span>
       ) : f?.status === "error" ? (
-        <span className="help ac-errmsg">
+        <span className="help ac-errmsg" id={`e-${key}`}>
           <WarningCircle size={14} weight="fill" />{" "}
           {f.error === "protected" ? "This PDF is password-protected. Remove the password, or upload a screenshot or photo instead." : "Upload failed. Check your connection and try again."}
         </span>
       ) : err ? (
-        <span className="help ac-errmsg"><WarningCircle size={14} weight="fill" /> {err}</span>
+        <span className="help ac-errmsg" id={`e-${key}`}><WarningCircle size={14} weight="fill" /> {err}</span>
       ) : f?.small ? (
         <span className="help ac-warn"><WarningCircle size={14} weight="fill" /> This photo looks small. Make sure the marks are readable.</span>
       ) : cid === "c11" && req ? (
@@ -461,8 +458,8 @@ function ClassCard({ cid }: { cid: ClassId }) {
               </F>
               <BoardFields cid={cid} />
             </div>
-            <ScoreInput id="c12.pre" label="Pre-board / predicted score" opt score={c.pre} err={e["c12.pre"]} help="From your school's pre-board exam or predicted grades"
-              onBlur={() => blurScore("c12.pre", c.pre, "your pre-board")} onChange={(sc) => changeScore("c12.pre", sc, (x) => { x.cls.c12.pre = sc; }, "your pre-board")} />
+            <div className="ac-grid2"><ScoreInput id="c12.pre" label="Pre-board / predicted score" opt score={c.pre} err={e["c12.pre"]} help="From your school's pre-board exam or predicted grades"
+              onBlur={() => blurScore("c12.pre", c.pre, "your pre-board")} onChange={(sc) => changeScore("c12.pre", sc, (x) => { x.cls.c12.pre = sc; }, "your pre-board")} /></div>
             <UploadField cid={cid} />
           </>
         )}
@@ -718,8 +715,11 @@ export function AcademicScreen() {
 
   const statusTag: [string, "green" | "blue" | "gray" | "amber"] = completed ? (a.dirty ? ["Unsaved changes", "amber"] : ["Completed", "green"]) : a.status === "in_progress" ? ["In progress", "blue"] : ["Not started", "gray"];
 
+  const nErr = Object.keys(a.errors).length;
   const saveLine =
-    a.save.state === "saving" ? <span>Saving…</span>
+    uploading ? <span>Wait for your marksheet to finish uploading</span>
+    : a.summary === "server" && nErr ? <span className="ac-savefail">{nErr === 1 ? "1 answer isn't saved" : `${nErr} answers aren't saved`} – fix it above</span>
+    : a.save.state === "saving" ? <span>Saving…</span>
     : a.save.state === "failed" ? (
       <span className="ac-savefail">
         Couldn&apos;t save –{" "}
@@ -776,8 +776,8 @@ export function AcademicScreen() {
           </CtaBar>
         ) : (
           <CtaBar title="Academic details completed" sub={saveLine}>
-            <Btn kind="secondary" onClick={() => update((d) => { d.ui.section = "extra"; })}>Next: Extracurriculars <ArrowRight size={14} /></Btn>
-            <Btn disabled title="Nothing to save yet">Save changes</Btn>
+            <Btn kind="secondary" disabled title="Nothing to save yet">Save changes</Btn>
+            <Btn onClick={() => { update((d) => { d.ui.section = "extra"; }); document.querySelector(".content")?.scrollTo({ top: 0 }); }}>Next: Extracurriculars <ArrowRight size={14} /></Btn>
           </CtaBar>
         )
       ) : (

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
-  ArrowCounterClockwise, ArrowRight, CheckCircle, CircleNotch, Copy, Eye, FileText, GraduationCap, Info, Lightbulb, LinkSimple,
+  ArrowCounterClockwise, ArrowRight, CaretDown, CheckCircle, CircleNotch, Copy, Eye, FileText, GraduationCap, Info, Lightbulb, LinkSimple,
   LockSimple, Microphone, PencilSimple, Play, Plus, Pause, Record, Receipt, SealCheck, Stop, Sun, Timer, Trash, Trophy, UploadSimple,
   VideoCamera, WarningCircle, X, SpeakerHigh, Smiley, Notebook,
 } from "@phosphor-icons/react";
@@ -221,7 +221,7 @@ function ExtraForm() {
 
       <CtaBar
         title="Section 2 of 3 · Extracurriculars"
-        sub={`${x.saving ? "Saving…" : x.savedAt ? `All changes saved · ${fmt.time(x.savedAt)} IST` : "Your answers save automatically as you go"} · ${filled} of ${MAX_ACH} achievements added`}
+        sub={`${items.some((a) => a.proof?.status === "uploading") ? "Uploading proof…" : x.saving ? "Saving…" : x.savedAt ? `All changes saved · ${fmt.time(x.savedAt)} IST` : "Your answers save automatically as you go"} · ${filled} of ${MAX_ACH} achievements added`}
       >
         <Btn onClick={saveContinue}>Save &amp; continue <ArrowRight size={16} /></Btn>
       </CtaBar>
@@ -253,6 +253,8 @@ function AchievementForm(p: {
   setProof: (id: string, pr: Proof | null) => void; onRemove: () => void; onDone: () => void;
 }) {
   const { a, n, req } = p;
+  // Achievements 2–5 are all-or-nothing: once started, Title/Role/Level are required (67a).
+  const must = req || achFilled(a);
   const id = (f: string) => `x-${a.id}-${f}`;
   const e = (f: string) => p.err(`${a.id}.${f}`);
   const aria = (f: string) => ({ id: id(f), "aria-invalid": !!e(f) || undefined, "aria-describedby": e(f) ? `${id(f)}-err` : undefined, onBlur: () => p.touch(`${a.id}.${f}`) });
@@ -275,13 +277,13 @@ function AchievementForm(p: {
       )}
 
       <div className="grid3 x-grid3">
-        <XField id={id("title")} label="Title" req={req} err={e("title")} max={LIMITS.title} value={a.title}>
+        <XField id={id("title")} label="Title" req={must} err={e("title")} max={LIMITS.title} value={a.title}>
           <input {...aria("title")} value={a.title} maxLength={LIMITS.title} placeholder="e.g. Captain, school debate team" onChange={(ev) => p.setF(a.id, "title", ev.target.value)} />
         </XField>
-        <XField id={id("role")} label="Role" req={req} err={e("role")} max={LIMITS.role} value={a.role}>
+        <XField id={id("role")} label="Role" req={must} err={e("role")} max={LIMITS.role} value={a.role}>
           <input {...aria("role")} value={a.role} maxLength={LIMITS.role} placeholder="e.g. Captain, Founder, Member" onChange={(ev) => p.setF(a.id, "role", ev.target.value)} />
         </XField>
-        <XField id={id("level")} label="Level" req={req} err={e("level")}>
+        <XField id={id("level")} label="Level" req={must} err={e("level")}>
           <select {...aria("level")} value={a.level} onChange={(ev) => p.setF(a.id, "level", ev.target.value)}>
             <option value="">Select an option</option>
             {LEVELS.map((l) => <option key={l}>{l}</option>)}
@@ -505,6 +507,8 @@ function VideoStart() {
           Your earlier upload didn&apos;t reach us, so the video essay isn&apos;t finished yet. Please record your answer again — it only takes a couple of minutes.
         </Notice>
       )}
+      {/* Blocked camera/mic is the thing to fix first, so it goes to the top (70a). */}
+      {v.check === "blocked" && <CamCheck />}
 
       <section className="card x-prompt">
         <span className="eyebrow">Your question</span>
@@ -519,16 +523,16 @@ function VideoStart() {
 
       <section className="card">
         <details className="x-tips" open>
-          <summary><h3>Tips for a great answer</h3><span className="muted small">1–2 minutes is perfect</span></summary>
+          <summary><h3>Tips for a great answer <CaretDown size={16} className="x-caret" aria-hidden /></h3><span className="muted small">1–2 minutes is perfect</span></summary>
           <ul>
             {TIPS.map(([ic, t]) => <li key={t}><span className="x-tip-ic">{ic}</span>{t}</li>)}
           </ul>
         </details>
       </section>
 
-      <CamCheck />
+      {v.check !== "blocked" && <CamCheck />}
 
-      <CtaBar title="Section 3 of 3 · Video essay" sub="Up to 2 minutes · re-record as often as you like before submitting">
+      <CtaBar title="Section 3 of 3 · Video essay" sub={v.check === "blocked" ? "Allow camera and microphone access, then record" : "Up to 2 minutes · re-record until you submit"}>
         <Btn onClick={openRecorder}><VideoCamera size={16} /> Record your answer</Btn>
       </CtaBar>
       {v.recorder && <Recorder />}
@@ -669,7 +673,7 @@ function Recorder() {
           </>
         ) : (
           <>
-            <span className="x-va-play" aria-hidden><Play size={26} weight="fill" /></span>
+            {v.phase !== "uploading" && <span className="x-va-play" aria-hidden><Play size={26} weight="fill" /></span>}
             <span className="x-va-dur">{mmss(take)}</span>
           </>
         )}
@@ -766,7 +770,7 @@ function Recorder() {
       <div className="x-va" role="dialog" aria-modal aria-labelledby="x-va-t">
         <header className="x-va-head">
           <div>
-            <b id="x-va-t">Video essay · Recording</b>
+            <b id="x-va-t">Video essay · {({ intro: "Get ready", blocked: "Camera needed", question: "Your question", recording: "Recording", preview: "Review your take", uploading: "Uploading", failed: "Upload failed" } as const)[v.phase]}</b>
             <span>{VIDEO_PROMPT}</span>
           </div>
           <button className="x-va-close" aria-label="Close recorder" disabled={uploading} title={uploading ? "Wait for the upload to finish" : "Close"} onClick={close}><X size={20} /></button>
@@ -822,7 +826,7 @@ function VideoDone({ readOnly }: { readOnly: boolean }) {
   const allDone = SECTIONS.every((x) => s[x.id].status === "completed");
   return (
     <>
-      <Intro title="Video essay" sub="Your recorded answer." status={readOnly ? "Submitted" : "Completed"} tone="green" />
+      <Intro title="Video essay" sub={readOnly ? "Your recorded answer, submitted with your application." : "Your answer is in. It's saved with your application."} status={readOnly ? "Submitted" : "Completed"} tone="green" />
       {readOnly && <SubmittedBanner />}
       <section className="card x-prompt">
         <div className="row between" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
@@ -832,6 +836,9 @@ function VideoDone({ readOnly }: { readOnly: boolean }) {
         <h2 className="x-q">{VIDEO_PROMPT}</h2>
         <VideoPlayer sec={dur} processing={v.processing} />
         <p className="muted small">{mmss(dur)} · Submitted {fmt.date(at)} · {fmt.time(at)} IST</p>
+        {v.processing && !readOnly && (
+          <p className="muted small">We&apos;re still processing your video. Usually a few minutes. You don&apos;t need to wait: this section already counts as done.</p>
+        )}
         <div className="hint"><LockSimple size={16} /> Video essays can&apos;t be re-recorded after submission.</div>
       </section>
       {readOnly ? (
@@ -897,7 +904,8 @@ function SectionSummaries({ busy }: { busy?: boolean }) {
         const locked = !open && !s.app.submitted;
         if (st !== "completed") open = false;
         const done = st === "completed" || s.app.submitted;
-        const [pill, tone] = secPill(s, x.id);
+        // Same wording as the sidebar (P17): a locked section reads "Locked" in both places.
+        const [pill, tone] = locked && !done ? ["Locked", "gray" as const] : secPill(s, x.id);
         const prev = SECTIONS[SECTIONS.findIndex((y) => y.id === x.id) - 1];
         let action: React.ReactNode = null;
         if (s.app.submitted) action = <Btn kind="ghost" sm onClick={() => go(x.id)}><Eye size={15} /> View</Btn>;
@@ -906,8 +914,7 @@ function SectionSummaries({ busy }: { busy?: boolean }) {
           <div key={x.id} className={`x-sec${done ? "" : " todo"}`}>
             <div className="x-sec-head">
               <span className="x-sec-ic">{SEC_IC[x.id]}</span>
-              <b>{x.title}</b>
-              <Tag tone={tone}>{pill}</Tag>
+              <span className="x-sec-t"><b>{x.title}</b><Tag tone={tone}>{pill}</Tag></span>
               <span className="x-sec-act">{action}</span>
             </div>
             <div className="x-sec-body">
@@ -959,7 +966,7 @@ function VideoSummary() {
       <div className="x-vthumb" style={{ backgroundImage: `url(${CAM})` }}><Play size={16} weight="fill" /></div>
       <div>
         <b className="small">“{VIDEO_PROMPT}”</b>
-        <span className="muted small">{mmss(dur)} · Submitted {fmt.date(at)} · {fmt.time(at)} IST</span>
+        <span className="muted small">{mmss(dur)} · Recorded {fmt.date(at)} · <span className="x-nowrap">{fmt.time(at)} IST</span></span>
         {!s.app.submitted && <span className="muted small"><LockSimple size={13} /> Final, can&apos;t be changed</span>}
       </div>
     </div>
@@ -1032,7 +1039,7 @@ function Review() {
           <div>
             <b>We couldn&apos;t submit your application</b>
             <p>Your answers are saved. Check your connection and try again.</p>
-            <Btn sm onClick={confirmSubmit} disabled={r.submitting}>{r.submitting ? <><CircleNotch size={14} className="x-spin" /> Submitting…</> : "Try again"}</Btn>
+            <Btn kind="secondary" sm onClick={confirmSubmit} disabled={r.submitting}>{r.submitting ? <><CircleNotch size={14} className="x-spin" /> Submitting…</> : "Try again"}</Btn>
           </div>
         </div>
       ) : !allDone ? (
@@ -1064,11 +1071,11 @@ function Review() {
       </section>
 
       <CtaBar
-        title={allDone ? "Ready to submit" : `Finish ${left.length} more ${left.length === 1 ? "section" : "sections"} to submit`}
-        sub={allDone ? "You can't change your answers after submitting" : `${done} of ${SECTIONS.length} sections done`}
+        title={!allDone ? `Finish ${left.length} more ${left.length === 1 ? "section" : "sections"} to submit` : r.submitError ? "Your application isn't submitted yet" : "Ready to submit"}
+        sub={!allDone ? `${done} of ${SECTIONS.length} sections done` : r.submitError ? "Your answers are saved · try again" : "You can't change your answers after submitting"}
       >
         <Btn disabled={!allDone || r.submitting} onClick={submit}>
-          {r.submitting ? <><CircleNotch size={16} className="x-spin" /> Submitting…</> : "Submit application"}
+          {r.submitting ? <><CircleNotch size={16} className="x-spin" /> Submitting…</> : r.submitError ? <><ArrowCounterClockwise size={16} /> Try submitting again</> : "Submit application"}
         </Btn>
       </CtaBar>
 
@@ -1142,7 +1149,9 @@ function Submitted() {
       </section>
 
       {paid ? (
-        <CtaBar title="Application submitted" sub={`Application fee paid${s.fee.paidAt ? ` on ${fmt.day(s.fee.paidAt)}` : ""} · nothing else to do here`} />
+        <CtaBar title="Application complete" sub={`Application fee paid${s.fee.paidAt ? ` on ${fmt.day(s.fee.paidAt)}` : ""} · next steps are on your dashboard`}>
+          <Link className="btn primary" href="/dashboard" onClick={toDash}>Go to dashboard <ArrowRight size={16} /></Link>
+        </CtaBar>
       ) : (
         <CtaBar title="Next: pay the application fee" sub={`${fee} · completes your application`}>
           <Link className="btn primary" href="/dashboard" onClick={toDash}><Receipt size={16} /> Pay application fee · {fee}</Link>

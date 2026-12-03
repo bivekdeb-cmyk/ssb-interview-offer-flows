@@ -3,12 +3,12 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, ArrowSquareOut, Calculator, CalendarCheck, Check, CheckCircle, ClipboardText, Confetti, Copy, DownloadSimple, Exam, Eye,
+  ArrowRight, ArrowSquareOut, Calculator, CalendarCheck, Check, CheckCircle, ClipboardText, Compass, Confetti, Copy, DownloadSimple, Exam, Eye,
   Headset, Hourglass, Laptop, LockSimple, Phone, Receipt, ShareNetwork, Timer, Trophy, Warning, Webcam, WhatsappLogo, WifiHigh,
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, DAY, HOUR, MIN, fmt, toast } from "@/lib/model";
-import { SSAT_BANDS, SSAT_MIN, SSAT_QUESTIONS, SSAT_SECTIONS, bookRetake, endOfDayIST, ssatBand, ssatExpired, ssatTimeUp, submitSsat } from "@/lib/slices/ssat";
+import { SSAT_BANDS, SSAT_MIN, SSAT_QUESTIONS, SSAT_SECTIONS, bookRetake, endOfDayIST, retakeOpens, ssatBand, ssatExpired, ssatTimeUp, submitSsat } from "@/lib/slices/ssat";
 import { LATER_STEPS } from "@/lib/slices/done";
 import { infoSlot } from "@/lib/slices/info";
 import { Avatar, Btn, Card, Field, IllusCard, Intro, Notice, Tag } from "@/components/ui";
@@ -94,7 +94,9 @@ export function SsatScreen() {
 function Details({ status, children }: { status: string; children?: React.ReactNode }) {
   const { s } = useStore();
   const t = s.ssat;
-  const open = t.status === "not_started" || t.status === "in_progress";
+  const timeUp = ssatTimeUp(s);
+  const open = (t.status === "not_started" || t.status === "in_progress") && !timeUp;
+  const submittedAt = t.submittedAt ?? (timeUp && t.startedAt != null ? t.startedAt + SSAT_MIN * MIN : null);
   return (
     <section className="card">
       <dl className="ss-kv">
@@ -110,7 +112,7 @@ function Details({ status, children }: { status: string; children?: React.ReactN
             </dd>
           </>
         )}
-        {!open && t.submittedAt != null && (<><dt>Submitted</dt><dd>{when(t.submittedAt)}</dd></>)}
+        {!open && submittedAt != null && (<><dt>Submitted</dt><dd>{when(submittedAt)}{timeUp && <span className="ss-kv-sub">Submitted automatically when time ran out</span>}</dd></>)}
         <dt>Status</dt><dd>{status}</dd>
       </dl>
       {children}
@@ -131,13 +133,13 @@ function Ready() {
       {t.reopened && !notYet && <Notice tone="green" title="Your SSAT window was reopened">This is a one-time extension. Take the test by {deadline(end)} — it can&apos;t be extended again.</Notice>}
       {t.retake === "used" && <Notice tone="blue" title="This is your retake">Your best score counts. {notYet ? `Your new window opens ${deadline(t.windowStart!)}.` : ""}</Notice>}
       {!notYet && !t.reopened && left < 48 * HOUR && (
-        <Notice tone="amber" title={left < DAY ? "Less than a day left to take your SSAT" : `Only ${daysLeft(left)} to take your SSAT`}>Take it by {deadline(end)}. We&apos;ve also sent you a reminder on WhatsApp.</Notice>
+        <Notice tone="amber" title={left < DAY ? "Less than a day left to take your SSAT" : "Less than 2 days left to take your SSAT"}>Take it by {deadline(end)}. We&apos;ve also sent you a reminder on WhatsApp.</Notice>
       )}
       <div className="ss-mobile-only" hidden={!notYet && !t.reopened && left < 48 * HOUR}>
         <Notice tone="blue" title="Take the SSAT on a laptop or desktop">It needs a webcam and a full-size screen. Read everything here, then start the test from a computer.</Notice>
       </div>
 
-      <section className="hero">
+      <section className="hero ss-hero">
         <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
           <span className="hero-ic"><Exam size={24} /></span>
           <div>
@@ -153,12 +155,12 @@ function Ready() {
           <Btn kind="light" disabled={notYet} onClick={start}><Exam size={16} /> Start test</Btn>
           <Btn kind="outline-w" onClick={() => update((d) => { d.ssat.sysCheck = true; })}><Webcam size={16} /> Check your system</Btn>
         </div>
-        <div className="note"><b>Note:</b> The timer starts as soon as the test opens and can&apos;t be paused. You get one attempt — if something goes wrong technically, contact us within 24 hours.</div>
+        <div className="note"><b>Note:</b> The timer starts as soon as the test opens and can&apos;t be paused. {t.retake === "used" ? "This retake is your last attempt" : "You get one attempt"} — if something goes wrong technically, contact us within 24 hours.</div>
       </section>
 
       {t.sysCheck && <SystemCheck />}
-      <Details status={notYet ? "Retake booked" : "Not started"} />
       {t.practice && <Practice />}
+      <Details status={notYet ? "Retake booked" : "Not started"} />
       <Format />
       <Rules />
 
@@ -203,7 +205,7 @@ function Practice() {
           <span className="ico"><Trophy size={20} /></span>
           <div>
             <b>Practice score {p}/50</b>
-            <div className="small muted">Taken {at ? dShort(at) : "today"} · a guide only, it never counts</div>
+            <div className="small muted">Taken {at ? when(at) : "today"} · a guide only, it never counts</div>
           </div>
         </div>
       )}
@@ -287,7 +289,7 @@ function Expired() {
       </IllusCard>
       <Details status="Not taken · window closed" />
       <CtaBar title={TITLE} sub={t.request ? `New window requested · ${when(t.request.at)}` : `Window closed ${dShort(t.windowEnd!)}`}>
-        {!again && !t.request ? <Btn onClick={req}>Request a new window</Btn> : <Btn kind="secondary" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>}
+        {!again && !t.request ? <Btn onClick={req}>Request a new window</Btn> : <Btn onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>}
       </CtaBar>
     </>
   );
@@ -303,12 +305,12 @@ function InProgress() {
   return (
     <>
       <Notice tone="blue" title={`Your test is in progress · ${Math.max(0, Math.ceil((ends - s.now) / MIN))} min left`}>Answers save after every question. If the timer runs out, the test is submitted automatically.</Notice>
-      <section className="hero">
+      <section className="hero ss-hero">
         <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
           <span className="hero-ic"><Hourglass size={24} /></span>
           <div>
-            <div className="when">Your test is in progress</div>
-            <div style={{ opacity: 0.9 }}>Started {fmt.time(started)} · ends automatically at {fmt.time(ends)} IST</div>
+            <div className="when">Pick up where you left off</div>
+            <div style={{ opacity: 0.9 }}>Started {fmt.time(started)} IST · ends automatically at {fmt.time(ends)} IST</div>
           </div>
         </div>
         <div className="grid2" style={{ gap: 12 }}>
@@ -325,19 +327,25 @@ function InProgress() {
   );
 }
 
-function NextSteps({ blocked }: { blocked?: boolean }) {
+function NextSteps({ blocked, open }: { blocked?: boolean; open?: boolean }) {
   const rows = [
     { t: "Application form", d: "Class 10/11/12 marks + marksheets, up to 5 achievements, one 2-minute video", i: <ClipboardText size={18} /> },
     { t: "Application fee", d: "₹1,000, paid online after you submit the form", i: <Receipt size={18} /> },
   ];
+  const title = blocked ? "Remaining steps" : open ? "What's next" : "While you wait";
+  const sub = blocked ? "These steps need a qualifying SSAT score, so they aren't available."
+    : open ? "Keep your marksheets ready as PDF or photos (under 5 MB). Your progress saves as you go."
+    : "Here's what the application asks for. Keep your marksheets ready as PDF or photos (under 5 MB).";
   return (
-    <Card title={blocked ? "Remaining steps" : "While you wait"} sub={blocked ? "These steps need a qualifying SSAT score, so they aren't available." : "Here's what the application asks for. Keep your marksheets ready as PDF or photos (under 5 MB)."}>
+    <Card title={title} sub={sub}>
       <div className="ss-next">
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <div key={r.t} className={`ss-next-row${blocked ? " blocked" : ""}`}>
             <span className="ico">{r.i}</span>
             <div><b>{r.t}</b><span>{r.d}</span></div>
-            <Tag tone="gray"><LockSimple size={12} /> {blocked ? "Not available" : "Locked"}</Tag>
+            {open && i === 0 ? <Tag tone="green">Open now</Tag>
+              : open ? <Tag tone="gray">After the form</Tag>
+              : <Tag tone="gray"><LockSimple size={12} /> {blocked ? "Not available" : "Locked"}</Tag>}
           </div>
         ))}
       </div>
@@ -361,6 +369,7 @@ function Submitted() {
         <div className="row"><Btn onClick={() => update(goApp)}>Start application <ArrowRight size={16} /></Btn></div>
       </section>
       <Details status="Submitted" />
+      <NextSteps open />
       <CtaBar title={TITLE} sub="Submitted · application unlocked">
         <Btn onClick={() => update(goApp)}>Start application</Btn>
       </CtaBar>
@@ -384,9 +393,7 @@ function Pending() {
       <IllusCard name="clock" title="We're evaluating your test" sub={`Your next step opens as soon as your result is in. Results usually come within 48 hours (by ${when(by)}). We'll notify you on WhatsApp and email.`}>
         <div className="small muted">Submitted {when(sub)}</div>
       </IllusCard>
-      <Details status="Result pending">
-        <p className="small muted">We&apos;re evaluating your test. Your next step opens as soon as your result is in.</p>
-      </Details>
+      <Details status="Result pending" />
       <NextSteps />
       <CtaBar title={TITLE} sub={late ? "Result pending · taking longer than usual" : `Result by ${fmt.date(by)}`} />
     </>
@@ -408,7 +415,7 @@ function Passed() {
   const band = ssatBand(t.score);
   return (
     <>
-      <section className="hero">
+      <section className="hero ss-hero">
         <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
           <span className="hero-ic ad-pop"><Trophy size={24} /></span>
           <div>
@@ -425,6 +432,7 @@ function Passed() {
       <Details status={`Qualified · ${t.score}/100`}>
         <ScoreBar score={t.score ?? 0} cutoff={t.cutoff} />
       </Details>
+      <NextSteps open />
       <CtaBar title={TITLE} sub={`Qualified · ${band?.label ?? ""}`}>
         <Btn onClick={() => update(goApp)}>Start application</Btn>
       </CtaBar>
@@ -432,7 +440,7 @@ function Passed() {
   );
 }
 
-function CounsellorCard({ title }: { title?: string }) {
+function CounsellorCard({ title, secondary }: { title?: string; secondary?: boolean }) {
   const { s, update } = useStore();
   const t = s.ssat;
   const c = s.counsellor;
@@ -448,7 +456,7 @@ function CounsellorCard({ title }: { title?: string }) {
       </div>
       {t.callAt && <Notice tone="green" title={`15-min call booked · ${when(t.callAt)}`}>{firstName(s)} will call you on {s.student.phone}. Need another time? Reply to the WhatsApp confirmation.</Notice>}
       <div className="row">
-        {!t.callAt && <Btn onClick={book}><CalendarCheck size={16} /> Book a 15-min call</Btn>}
+        {!t.callAt && <Btn kind={secondary ? "secondary" : "primary"} onClick={book}><CalendarCheck size={16} /> Book a 15-min call</Btn>}
         <a className="btn secondary ss-a" href={`tel:${c.phone.replace(/\s/g, "")}`} onClick={(e) => { e.preventDefault(); update(talkToCounsellor); }}><Phone size={16} /> Call</a>
         <Btn kind="secondary" onClick={() => update((d) => toast(d, `Opening WhatsApp chat with ${firstName(d)}…`))}><WhatsappLogo size={16} /> WhatsApp</Btn>
       </div>
@@ -459,18 +467,20 @@ function CounsellorCard({ title }: { title?: string }) {
 function Failed() {
   const { s, update } = useStore();
   const t = s.ssat;
-  const nextOpen = Math.max(s.now, (t.submittedAt ?? s.now) + 7 * DAY);
-  const retake = () => update((d) => { bookRetake(d); toast(d, `Retake booked · your window opens ${dShort(nextOpen)}`); });
+  const nextOpen = retakeOpens(s);
+  const retake = () => update((d) => { bookRetake(d); toast(d, `Retake booked · your window opens ${when(nextOpen)}`); });
   return (
     <>
       <section className="card">
         <div className="ss-done">
-          <span className="ss-done-ic neutral"><Warning size={26} /></span>
+          <span className="ss-done-ic neutral"><Compass size={26} /></span>
           <div>
             <h3>You didn&apos;t reach the qualifying score this time</h3>
             <p className="sub">
               {t.retake === "used"
                 ? "You've used your retake. Your counsellor can tell you about the next intake or other programmes."
+                : t.retake === "available"
+                ? "We know this is disappointing. Your score doesn't define you, and you have options: you can retake the test once, and your counsellor can help you prepare."
                 : "We know this is disappointing. Your score doesn't define you, and you have options. Your counsellor can walk you through them, including whether you can retake the test."}
             </p>
           </div>
@@ -480,22 +490,22 @@ function Failed() {
         <section className="card tint">
           <div>
             <h3>You can retake the SSAT once</h3>
-            <p className="sub">Your best score counts. Wait at least 7 days between attempts — your next window opens {fmt.date(nextOpen)}.</p>
+            <p className="sub">Your best score counts. Wait at least 7 days between attempts — your retake window opens {when(nextOpen)}, and you then have 7 days to take it.</p>
           </div>
           <div className="row"><Btn onClick={retake}>Book a retake</Btn></div>
         </section>
       )}
-      <CounsellorCard />
+      <CounsellorCard secondary={t.retake === "available"} />
       {t.retake !== "used" && (
         <Card title="Other ways forward" sub="Applications for the next BBA intake open in April 2027. You can take the SSAT again then.">
           <div className="row"><Btn kind="secondary" onClick={() => update((d) => toast(d, "We'll email you when applications for the next intake open"))}>Notify me when it opens</Btn></div>
         </Card>
       )}
       <NextSteps blocked />
-      <CtaBar title={TITLE} sub="Not qualified">
+      <CtaBar title={TITLE} sub={t.retake === "available" ? "Not qualified · one retake available" : t.callAt ? `Call booked · ${when(t.callAt)}` : "Not qualified"}>
         {t.retake === "available" ? <Btn onClick={retake}>Book a retake</Btn>
           : !t.callAt ? <Btn onClick={() => update(bookCall)}>Book a 15-min call</Btn>
-          : null}
+          : <Btn onClick={() => update((d) => toast(d, "Calendar invite downloaded"))}><CalendarCheck size={16} /> Add to calendar</Btn>}
       </CtaBar>
     </>
   );
@@ -648,7 +658,7 @@ export function AllDoneScreen() {
   type Row = { t: string; d: React.ReactNode; state: "done" | "on" | "later" };
   const rows: Row[] = [
     { t: "Info session", d: `Attended ${attendedAt ? dShort(attendedAt) : ""}${slot ? ` · with ${slot.host.name}` : ""}`, state: "done" },
-    { t: "SSAT", d: band && t.score != null ? <>Qualified {t.resultAt ? dShort(t.resultAt) : ""} · {t.score}/100 · <b className="ss-g">{band.label}</b></> : `Submitted ${t.submittedAt ? dShort(t.submittedAt) : ""}`, state: "done" },
+    { t: "SSAT", d: band && t.score != null ? <>Qualified {t.resultAt ? dShort(t.resultAt) : ""} · {t.score}/100 · <span className="ss-g">{band.label}</span></> : `Submitted ${t.submittedAt ? dShort(t.submittedAt) : ""}`, state: "done" },
     { t: "Application", d: `Submitted ${dShort(subAt)} · academic details, extracurriculars, video essay`, state: "done" },
     { t: "Fee", d: `Paid ${fmt.money(paid)} on ${dShort(paidAt)}${disc ? ` · coupon ${s.fee.coupon.code} applied` : ""}`, state: "done" },
     { t: "Application review", d: `Usually 7–10 days · expect an update by ${dShort(subAt + 10 * DAY)}`, state: "on" },

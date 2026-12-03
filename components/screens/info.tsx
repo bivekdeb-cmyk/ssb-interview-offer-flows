@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, ArrowsClockwise, ArrowSquareOut, Bell, CalendarCheck, CalendarPlus, CaretDown, Check, CheckCircle, Copy,
   CurrencyInr, DownloadSimple, EnvelopeSimple, GlobeHemisphereWest, Headset, Lightbulb, PlayCircle, ShareNetwork, Student,
-  ChatsCircle, UserCircle, UsersThree, VideoCamera, WhatsappLogo, CircleNotch,
+  ChatsCircle, LinkedinLogo, UserCircle, UsersThree, VideoCamera, WhatsappLogo, CircleNotch,
 } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, fmt, MIN, DAY, at } from "@/lib/model";
@@ -116,9 +116,9 @@ function SlotCard({ x }: { x: InfoSlot }) {
     >
       <span className="is-radio" aria-hidden />
       <span className="is-slot-body">
-        <b className="is-slot-time">{range(x)}</b>
+        <b className="is-slot-time"><span className="is-sr">{wdShort(x.start)}, {fmt.date(x.start).split(", ")[1]}, </span>{range(x)}</b>
         <span className="is-slot-t">{x.title}</span>
-        <span className="is-slot-m">{fmt.date(x.start)} · {x.durMin} min · Zoom</span>
+        <span className="is-slot-m">{x.durMin} min · Zoom · English</span>
         {full ? <Tag tone="gray">Full</Tag> : n !== null && n <= 3 ? <span className="is-seats low">Only {n} seat{n === 1 ? "" : "s"} left</span> : n !== null && n <= 10 ? <span className="is-seats">{n} seats left</span> : null}
       </span>
     </button>
@@ -145,6 +145,22 @@ function SlotGroups() {
         );
       })}
       {!all && every.length > SHOW && <button className="linkbtn" onClick={() => setAll(true)}>Show more dates ({every.length - SHOW})</button>}
+      <LocalTime />
+    </div>
+  );
+}
+
+/** Spec 01: if the browser isn't on IST, show the selected (or first) slot in local time. Client-only to avoid hydration mismatch. */
+function LocalTime() {
+  const { s } = useStore();
+  const [tz, setTz] = useState<string | null>(null);
+  useEffect(() => { setTz(Intl.DateTimeFormat().resolvedOptions().timeZone); }, []);
+  const x = infoSlot(s, s.info.sel) ?? visibleSlots(s)[0];
+  if (!tz || !x || tz === "Asia/Kolkata" || tz === "Asia/Calcutta") return null;
+  const f = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(x.start);
+  return (
+    <div className="small muted">
+      {fmt.time(x.start)} IST on {fmt.date(x.start).split(", ")[1]} is {f} in your time zone.
     </div>
   );
 }
@@ -199,7 +215,7 @@ function MoveDialog() {
       <div className="modal is-modal" role="dialog" aria-modal aria-labelledby="is-move-t" onClick={(e) => e.stopPropagation()}>
         <h3 id="is-move-t" style={{ fontSize: 18 }}>Move your booking?</h3>
         <p style={{ fontSize: 14 }}>
-          From <b>{fmt.date(cur.start)} · {fmt.time(cur.start)}</b> to <b>{fmt.date(to.start)} · {fmt.time(to.start)} IST</b>. Your current slot will be released.
+          From <b>{fmt.date(cur.start)} · {fmt.time(cur.start)} IST</b> to <b>{fmt.date(to.start)} · {fmt.time(to.start)} IST</b>. Your current slot will be released.
         </p>
         <p className="muted" style={{ fontSize: 13 }}>This uses {s.info.reschedules + 1} of your {MAX_RESCHEDULES} reschedules. Your host may change.</p>
         <div className="row" style={{ justifyContent: "flex-end" }}>
@@ -249,7 +265,7 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
 
       {mode === "missed" && cur && (
         <Notice tone="amber" title={`Your session on ${fmt.date(cur.start)} at ${fmt.time(cur.start)} IST ended without you joining`}>
-          No problem, it happens. {limit ? "You've used both reschedules, so your counsellor will help you book." : "Pick a new slot below. Attending unlocks your SSAT."}{" "}
+          No problem, it happens. {limit ? "You've used both reschedules, so your counsellor will help you book." : `Pick a new slot below. Attending unlocks your SSAT. Rebooking uses 1 of your ${left} remaining reschedule${left === 1 ? "" : "s"}.`}{" "}
           <button className="is-inline" onClick={() => update((d) => { d.info.joined = true; d.ui.toast = { text: "Thanks. We're checking the attendance log." }; })}>I did join</button>
         </Notice>
       )}
@@ -319,19 +335,23 @@ function Pick({ mode }: { mode: "new" | "switch" | "missed" }) {
         {mode === "switch" ? (
           none ? (
             <>
-              {!I.notify && <Btn kind="secondary" onClick={notify}><Bell size={16} /> Notify me</Btn>}
               <Btn onClick={keep}>Keep my slot</Btn>
             </>
           ) : (
             <>
-              <Btn disabled={!selOk} title={selOk ? undefined : "Pick a slot to continue."} onClick={book}><ArrowsClockwise size={16} /> Move my booking</Btn>
               <Btn kind="ghost" onClick={keep}>Keep my slot</Btn>
+              <Btn disabled={!selOk} title={selOk ? undefined : "Pick a slot to continue."} onClick={book}><ArrowsClockwise size={16} /> Move my booking</Btn>
             </>
           )
         ) : limit ? (
           <Btn onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>
         ) : none ? (
-          I.notify ? <Btn kind="secondary" disabled><Check size={16} weight="bold" /> We&apos;ll notify you</Btn> : <Btn onClick={notify}><Bell size={16} /> Notify me when slots open</Btn>
+          I.notify ? (
+            <>
+              <Btn kind="secondary" disabled><Check size={16} weight="bold" /> We&apos;ll notify you</Btn>
+              <Btn onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>
+            </>
+          ) : <Btn onClick={notify}><Bell size={16} /> Notify me when slots open</Btn>
         ) : (
           <Btn disabled={!selOk || I.busy} title={selOk ? undefined : "Pick a slot to continue."} onClick={book} aria-busy={I.busy}>
             {I.busy ? <><CircleNotch size={16} className="is-spin" /> Booking…</> : "Book slot"}
@@ -354,6 +374,7 @@ function joinAction(d: State) {
 }
 
 function HostCard({ b }: { b: InfoSlot }) {
+  const { update } = useStore();
   if (!b.hostConfirmed)
     return (
       <section className="card is-host">
@@ -379,6 +400,9 @@ function HostCard({ b }: { b: InfoSlot }) {
         </div>
       </div>
       <p style={{ fontSize: 14, color: "#3b423e" }}>{b.host.bio}</p>
+      <button className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => update((d) => { d.ui.toast = { text: `Opening ${b.host.name}'s LinkedIn profile in a new tab…` }; })}>
+        <LinkedinLogo size={16} /> View profile on LinkedIn
+      </button>
       <div className="hint"><ChatsCircle size={18} /> The SSB admissions team co-hosts and answers questions in the chat.</div>
     </section>
   );
@@ -404,6 +428,9 @@ function Booked() {
     [<WhatsappLogo key="w" size={16} />, `WhatsApp ${pf}`, (d) => { d.ui.toast = { text: `Shared with ${pf} on WhatsApp (${d.student.parent.phone})` }; }],
     [<Copy key="c" size={16} />, "Copy invite text", (d) => { void copyText(`SSB BBA info session · ${infoDt(b.start)} · Online (Zoom)`); d.ui.toast = { text: "Invite copied" }; }],
   ];
+  // 02b: after booking/moving, move focus to the banner heading (it also gets a brief highlight via .is-flash).
+  const fresh = I.notice?.kind === "booked" || I.notice?.kind === "switched";
+  useEffect(() => { if (fresh) document.getElementById("is-when")?.focus({ preventScroll: true }); }, [fresh, I.booked?.slotId]);
 
   return (
     <>
@@ -421,19 +448,19 @@ function Booked() {
       )}
 
       {/* Booking banner */}
-      <section className="hero is-hero" aria-labelledby="is-when">
+      <section className={`hero is-hero${fresh ? " is-flash" : ""}`} aria-labelledby="is-when">
         <div className="row" style={{ gap: 16, flexWrap: "nowrap" }}>
           <span className="hero-ic">{live ? <VideoCamera size={24} /> : <CalendarCheck size={24} />}</span>
           <div style={{ minWidth: 0 }}>
             <div className="lbl">{live ? "Live now" : today ? "You're booked · Today" : "You're booked"}</div>
-            <div className="when" id="is-when">{wdShort(b.start)}, {fmt.day(b.start)}</div>
+            <div className="when" id="is-when" tabIndex={-1}>{wdShort(b.start)}, {fmt.day(b.start)}</div>
             <div style={{ opacity: 0.9 }}>{range(b)}</div>
           </div>
         </div>
         <div className="grid2 is-hero-kv">
           <div><div className="lbl">Session</div><b>{b.title}</b></div>
           <div><div className="lbl">Duration</div><b>{b.durMin} minutes</b></div>
-          <div><div className="lbl">Host</div><b>{b.hostConfirmed ? b.host.name : "Confirmed 24 h before"}</b></div>
+          <div><div className="lbl">Host</div><b>{b.hostConfirmed ? b.host.name : `To be confirmed by ${fmt.date(b.start - DAY).split(", ")[1] ?? fmt.date(b.start - DAY)}`}</b></div>
           <div><div className="lbl">Format</div><b>Online · Zoom · English</b></div>
         </div>
         <div>
@@ -454,9 +481,9 @@ function Booked() {
           {p === "booked" && <>Your join link will appear here 15 minutes before the session starts ({opensAt}). We&apos;ll also send it on WhatsApp.</>}
           {p === "soon" && <>Join opens at {opensAt}, 15 minutes before the start. We&apos;ll WhatsApp you the link too.</>}
           {(p === "link" || live) && !link && <>We&apos;re setting up your link. Refresh in a minute or call us on {s.counsellor.phone}.</>}
-          {p === "link" && link && <>Link not working? Copy link · Meeting ID <b>{ZOOM.id}</b> · Passcode <b>{ZOOM.pass}</b></>}
-          {live && link && !late && <>Your session started {agoMin(s, b.start)} min ago. You can still join.</>}
-          {late && link && <>You&apos;ve missed most of this session. Join for the Q&amp;A, or reschedule to another slot.</>}
+          {live && link && !late && <>Your session started {agoMin(s, b.start)} min ago. You can still join. </>}
+          {late && link && <>You&apos;ve missed most of this session. Join for the Q&amp;A, or reschedule to another slot. </>}
+          {(p === "link" || live) && link && <>Link not working? Open Zoom and enter Meeting ID <b>{ZOOM.id}</b> · Passcode <b>{ZOOM.pass}</b>. Join as <b>{s.student.name}</b> so your attendance is recorded.</>}
         </div>
       </section>
 
@@ -487,7 +514,7 @@ function Booked() {
         </Card>
       )}
 
-      <Card eyebrow="What to expect" title="Your 30 minutes" sub={FORMAT}>
+      <Card eyebrow="What to expect" title="Your 30 minutes" sub={`${FORMAT} · all times in IST`}>
         <ol className="is-agenda">
           {AGENDA.map(([a, t, d]) => (
             <li key={t}>
@@ -531,7 +558,7 @@ function Booked() {
       )}
 
       {(p === "booked" || p === "soon" || late) && (
-        <Card title="Can't attend?" sub="Reschedule to another slot. It's free.">
+        <Card title="Can't attend?" sub={block === null ? "Reschedule to another slot. It's free." : "Rescheduling isn't available for this booking any more."}>
           {block === null ? (
             <>
               <ul className="steps">
@@ -542,7 +569,7 @@ function Booked() {
             </>
           ) : (
             <span className="small muted">
-              {block === "limit" ? "You've used both reschedules." : "Rescheduling closes 1 hour before the session."} Need help? Call {s.counsellor.phone}.
+              {block === "limit" ? `You've used both reschedules.` : "Rescheduling closes 1 hour before the session."} If something has come up, {s.counsellor.name} can help: call {s.counsellor.phone} (Mon–Sat, 10 AM – 7 PM IST).
             </span>
           )}
         </Card>
@@ -550,6 +577,7 @@ function Booked() {
 
       <CtaBar title={live ? "Your info session is live" : "Attend an info session"} sub={live ? `Ends at ${fmt.time(slotEnd(b))} IST` : `Booked: ${fmt.date(b.start)} · ${fmt.time(b.start)} IST`}>
         {(late || p === "booked") && block === null && <Btn kind="secondary" onClick={resched}>Reschedule</Btn>}
+        {((p === "booked" && block !== null) || ((p === "link" || live) && !link)) && <Btn kind="secondary" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>}
         {(p === "soon" || p === "link" || live) && (
           <Btn disabled={!joinable} onClick={() => update(joinAction)} aria-label={joinable ? "Join session (opens Zoom in a new tab)" : undefined}>
             <VideoCamera size={16} /> {joinable ? <>Join session <ArrowSquareOut size={14} /></> : p === "soon" ? `Join opens at ${opensAt}` : "Setting up link…"}
@@ -570,12 +598,13 @@ function Confirming() {
     <>
       <Intro title="Thanks for joining!" sub="We're confirming your attendance. This usually takes under an hour." status="In progress" tone="blue" />
       <IllusCard name="clock" title="We're confirming your attendance" sub="This usually takes under an hour (at most 2). The SSAT unlocks once attendance is confirmed. We'll email and WhatsApp you.">
-        <KV rows={[["Session", b.title], ["Date & time", infoDt(b.start)], ["Host", b.host.name], ["Your attendance", "Joined · being confirmed"]]} />
+        <KV rows={[["Session", b.title], ["Date & time", infoDt(b.start)], ["Host", `${b.host.name} · ${b.host.role}`], ["Your attendance", "Joined · being confirmed"]]} />
+        <span className="small muted">Not confirmed by {fmt.time(slotEnd(b) + 120 * MIN)} IST? Call {s.counsellor.name} on {s.counsellor.phone} and we&apos;ll check the attendance log.</span>
+        {canReschedule(s) && <button className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => update((d) => { d.info.picking = true; d.info.sel = null; })}><ArrowsClockwise size={16} /> Didn&apos;t get to join? Reschedule</button>}
       </IllusCard>
       <Notice tone="gray" title="Scholarship & Aptitude Test (SSAT) is still locked">It unlocks once attendance is confirmed. It&apos;s 70 minutes in one sitting, so plan a quiet slot.</Notice>
       <RecordingCard title="Rewatch the session" sub="The recording and slides are ready." />
       <CtaBar title="Confirming your attendance" sub="Usually under an hour · the SSAT unlocks next">
-        {canReschedule(s) && <Btn kind="ghost" onClick={() => update((d) => { d.info.picking = true; d.info.sel = null; })}>Didn&apos;t get to join? Reschedule</Btn>}
         <Btn kind="secondary" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Talk to your counsellor</Btn>
       </CtaBar>
     </>
@@ -598,7 +627,7 @@ function Attended() {
             <p className="sub">Attendance confirmed. Your SSAT is unlocked.</p>
           </div>
         </div>
-        {b && <KV rows={[["Session", b.title], ["Date & time", infoDt(b.start)], ["Host", `${b.host.name} · ${b.host.role}`], ["Attendance", "Confirmed"]]} />}
+        {b && <KV rows={[["Session", b.title], ["Date & time", infoDt(b.start)], ["Host", `${b.host.name} · ${b.host.role}`], ["Attendance", s.info.attendedAt ? `Confirmed · joined at ${fmt.time(s.info.attendedAt)} IST` : "Confirmed"]]} />}
       </section>
       <RecordingCard title="Rewatch your session" sub="Share it with family who couldn't join." />
       <Card title="Key takeaways" sub="The short version, for when you fill in the application.">

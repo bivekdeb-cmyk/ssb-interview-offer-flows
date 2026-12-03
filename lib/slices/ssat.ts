@@ -120,9 +120,12 @@ export function publishResult(d: State, score: number) {
 }
 
 /** Below cutoff (14a): book the one retake — new 7-day window, opening 7 days after the last attempt. */
+/** Retake window opens at 12:00 AM IST after 7 full days since the last attempt (or now, if that's already passed). */
+export const retakeOpens = (s: State) => Math.max(s.now, endOfDayIST((s.ssat.submittedAt ?? s.now) + 7 * DAY) + MIN);
+
 export function bookRetake(d: State) {
   const t = d.ssat;
-  const opens = Math.max(d.now, (t.submittedAt ?? d.now) + 7 * DAY);
+  const opens = retakeOpens(d);
   t.status = "not_started";
   t.result = "none";
   t.retake = "used";

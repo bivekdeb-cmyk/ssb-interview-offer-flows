@@ -127,18 +127,37 @@ export function Avatar({ src, size = 34 }: { src: string; size?: number }) {
   return <img src={src} alt="" width={size} height={size} style={{ borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />;
 }
 
+/** Makes phone numbers (+91 …) and wa.me links in modal text tappable. */
+function linkify(text: string): React.ReactNode {
+  const parts = text.split(/(\+91[\d ]{10,13}\d|wa\.me\/\d+)/g);
+  if (parts.length === 1) return text;
+  return parts.map((p, i) =>
+    i % 2 === 0 ? p : p.startsWith("wa.me")
+      ? <a key={i} href={`https://${p}`} target="_blank" rel="noreferrer">{p}</a>
+      : <a key={i} href={`tel:${p.replace(/\s/g, "")}`}>{p}</a>,
+  );
+}
+
 export function Modal({ title, body, onClose }: { title: string; body: string[]; onClose: () => void }) {
+  // Esc closes; focus moves into the dialog and returns to the trigger on close.
+  React.useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("keydown", key); prev?.focus?.(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="scrim" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal>
-        <h3 style={{ fontSize: 18 }}>{title}</h3>
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal aria-labelledby="modal-title">
+        <h3 id="modal-title" style={{ fontSize: 18 }}>{title}</h3>
         {body.map((b, i) => (
           <p key={i} className={i === 0 ? "" : "muted"} style={{ fontSize: 14 }}>
-            {b}
+            {linkify(b)}
           </p>
         ))}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Btn onClick={onClose}>Close</Btn>
+          <Btn onClick={onClose} autoFocus>Close</Btn>
         </div>
       </div>
     </div>

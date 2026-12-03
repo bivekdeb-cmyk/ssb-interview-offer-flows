@@ -59,13 +59,13 @@ export function AppStepScreen() {
     <>
       <Intro
         title="Application form"
-        sub={closed ? `Applications for this intake closed on ${fmt.day(APP_DEADLINE)}.` : allDone ? "All sections are done. Review your answers and submit." : "Three short sections. Takes about 25 minutes, and your progress saves automatically."}
+        sub={closed ? `Applications for this intake closed on ${fmt.day(APP_DEADLINE)}.` : allDone ? "All sections are done. Review your answers and submit." : started ? `Pick up where you left off. About ${minsLeft} minutes to go, and your progress saves automatically.` : "Three short sections. Takes about 25 minutes, and your progress saves automatically."}
         status={status}
         tone={tone}
       />
 
       {near && (
-        <Notice tone="amber" title={`${Math.max(1, Math.ceil(left / DAY))} day${left > DAY ? "s" : ""} left to submit your application`}>
+        <Notice tone="amber" title={left < DAY ? "Less than a day left to submit your application" : `${Math.floor(left / DAY)} day${left >= 2 * DAY ? "s" : ""} left to submit your application`}>
           Submit by {deadline} — <Countdown to={APP_DEADLINE} /> to go. Your answers so far are saved.
         </Notice>
       )}
@@ -127,7 +127,7 @@ export function AppStepScreen() {
             <span>Submit by <b>{deadline}</b>. Then pay the {fmt.money(s.fee.amount)} application fee to finish.</span>
           </div>
 
-          <CtaBar title="Application form" sub={`${n} of 3 sections done`}>
+          <CtaBar title="Application form" sub={allDone ? "All 3 sections done · check and submit" : `${n} of 3 sections done`}>
             <Btn onClick={() => open(next)}>
               {allDone ? "Review and submit" : started ? `Continue: ${nextTitle}` : "Start application"} <ArrowRight size={16} />
             </Btn>
@@ -167,11 +167,22 @@ function parentShare(d: State) {
 
 function useParentShare() {
   const { s, update } = useStore();
-  return () => {
+  return async () => {
     const link = `https://pay.ssb.scaler.com/l/${s.student.appId.slice(-5)}`;
-    copyText(`Pay ${fmt.money(payable(s))} for ${s.student.first}'s SSB ${s.student.program} application: ${link}`).then((ok) =>
-      update((d) => { parentShare(d); if (ok) toast(d, "Payment link copied — paste it into WhatsApp or SMS"); }),
-    );
+    const text = `Pay ${fmt.money(payable(s))} for ${s.student.first}'s SSB ${s.student.program} application: ${link}`;
+    // m03: phones get the native share sheet (WhatsApp, SMS…); desktop copies the link.
+    const touch = typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches;
+    if (touch && typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: "SSB application fee", text });
+        update((d) => { d.fee.parentLinkAt = d.now; toast(d, "Payment link shared. This page updates when they pay."); });
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return;
+      }
+    }
+    const ok = await copyText(text);
+    update((d) => { parentShare(d); if (ok) toast(d, "Payment link copied — paste it into WhatsApp or SMS"); });
   };
 }
 
@@ -228,7 +239,7 @@ function FeeSummary({ locked }: { locked: boolean }) {
               </button>
             </div>
           ) : !showInput ? (
-            <button className="linkbtn" onClick={() => setOpen(true)}><SealPercent size={16} /> Have a coupon code?</button>
+            <button className="linkbtn" disabled={locked} aria-expanded={false} aria-controls="coupon" onClick={() => setOpen(true)}><SealPercent size={16} /> Have a coupon code?</button>
           ) : (
             <div className={`field fee-coupon${err ? " err" : ""}`}>
               <label htmlFor="coupon">Coupon code</label>
@@ -256,6 +267,12 @@ function FeeSummary({ locked }: { locked: boolean }) {
               </span>
             </div>
           )}
+        </>
+      )}
+      {!f.couponsAllowed && (
+        <>
+          <div className="divider" />
+          <button className="linkbtn fee-help" onClick={() => update(talkToCounsellor)}><Headset size={16} /> Need financial help with the fee? Talk to your counsellor.</button>
         </>
       )}
 
@@ -289,6 +306,13 @@ function Gateway() {
     setTimeout(() => { setBusy(false); update(fn); }, 1200);
   };
   const cancel = () => update((d) => { d.fee.status = "cancelled"; });
+  // Esc closes the checkout (never while a payment is processing).
+  useEffect(() => {
+    if (busy) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") update((d) => { if (d.fee.status === "gateway") d.fee.status = "cancelled"; }); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, update]);
   return (
     <div className="fee-gw-scrim">
       <div className="fee-gw" role="dialog" aria-modal aria-label="Secure checkout">
@@ -437,7 +461,7 @@ export function FeeScreen() {
         </Notice>
       ) : f.parentLinkAt ? (
         <Notice tone="blue" title="Payment link shared with a parent">
-          Shared {ago(s.now - f.parentLinkAt)}. This page updates as soon as they pay — or you can pay yourself below.
+          Shared {ago(s.now - f.parentLinkAt)} · the link works for 48 hours. This page updates as soon as they pay, or you can pay yourself.
         </Notice>
       ) : s.app.submittedAt ? (
         <Notice tone="green" title="Application submitted">
@@ -447,10 +471,6 @@ export function FeeScreen() {
 
       <FeeSummary locked={busy} />
 
-      {f.couponsAllowed ? null : (
-        <button className="linkbtn fee-help" onClick={() => update(talkToCounsellor)}>Need financial help with the fee? Talk to your counsellor.</button>
-      )}
-
       {total > 0 && (f.startFails >= 2 || failed) && (
         <Card title="Ask a parent to pay" sub="Send them a secure link on WhatsApp or SMS. This page updates when they pay.">
           <div className="row"><Btn kind="secondary" onClick={askParent}><ShareNetwork size={16} /> {f.parentLinkAt ? "Share the link again" : "Ask a parent to pay"}</Btn></div>
@@ -459,7 +479,7 @@ export function FeeScreen() {
 
       <CtaBar title="Application fee" sub={total === f.amount ? `Total ${fmt.money(total)}` : total === 0 ? "₹0 (coupon covers the full fee)" : `${fmt.money(total)} (coupon applied)`}>
         {total > 0 && !failed && f.startFails < 2 && (
-          <Btn kind="secondary" onClick={askParent} disabled={busy}><ShareNetwork size={16} /> Ask a parent to pay</Btn>
+          <Btn kind="secondary" onClick={askParent} disabled={busy}><ShareNetwork size={16} /> {f.parentLinkAt ? "Share link again" : "Ask a parent to pay"}</Btn>
         )}
         {total > 0 && failed && <Btn kind="secondary" onClick={() => pay(true)} disabled={busy}>Pay another way</Btn>}
         <Btn onClick={() => pay()} disabled={busy || coupon} aria-busy={busy}>
@@ -613,7 +633,7 @@ export function PageStateView() {
               <Btn onClick={retry}><ArrowClockwise size={16} /> Try again</Btn>
               {onApp && <Btn kind="secondary" onClick={toDashboard}>Go to dashboard</Btn>}
             </div>
-            <span className="small muted">Error ref: 7F3A-21 · Still stuck? Call {s.counsellor.phone}</span>
+            <span className="small muted">Error ref: 7F3A-21 · Still stuck? Call <a href={`tel:${s.counsellor.phone.replace(/\s/g, "")}`}>{s.counsellor.phone}</a></span>
           </StateCard>
         )}
       </PortalFrame>

@@ -21,8 +21,76 @@ button.tl-btn:hover { background: #eef1ef; }
 .toast-x:hover { opacity: 1; }
 .side-later { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9aa19d; margin: 6px 8px 0; }
 .side-later::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-@media (max-width: 640px) { .toast { top: 112px; bottom: auto; } }
+@media (max-width: 640px) { .toast { top: 136px; bottom: auto; left: 16px; right: 16px; transform: none; max-width: none; justify-content: space-between; } }
+
+/* ---------- shell polish (UX pass) ---------- */
+/* sidebar: even rhythm between Application ID, Programme and progress */
+.lead-side .side-sec { margin-bottom: 18px; }
+.side-help { flex-basis: 100%; color: #3b423e; }
+.side-help a { color: var(--gd) !important; font-weight: 600; }
+div.tl-btn[tabindex]:focus-visible { outline: 2px solid var(--g); outline-offset: 1px; }
+div.tl-btn[tabindex] { cursor: help; }
+/* desktop toasts: bottom-right, just above the CTA bar */
+@media (min-width: 641px) { .toast { left: auto; right: 24px; transform: none; bottom: 96px; max-width: 420px; } }
+.modal p a { color: var(--gd); font-weight: 600; }
+/* account menu */
+.nav-acct { position: relative; }
+button.nav-profile { background: none; border: 1px solid transparent; border-radius: 8px; padding: 4px 8px 4px 4px; font: inherit; font-weight: 500; color: inherit; cursor: pointer; }
+button.nav-profile:hover, button.nav-profile[aria-expanded="true"] { border-color: var(--line); background: #fafafa; }
+.acct-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 260px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.acct-who, .acct-id { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; }
+.acct-who b { font-size: 14px; }
+.acct-who span, .acct-id span { font-size: 12px; color: var(--m2); }
+.acct-id { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.acct-id b { font-size: 13px; font-weight: 600; letter-spacing: .2px; }
+.acct-item { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; border-radius: 6px; padding: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #3b423e; text-align: left; cursor: pointer; }
+.acct-item:hover { background: #f3f5f4; }
+.acct-item svg { color: var(--m2); }
+@media (max-width: 640px) {
+  .nav-acct { display: none; }
+  /* mobile menu sheet: same label style as the desktop sidebar; scrolls when long */
+  .m-sheet { max-height: 88vh; overflow-y: auto; }
+  .m-sheet .lbl { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: var(--m2); margin-bottom: 8px; }
+  .m-sheet .side-sec { margin: 0; }
+  .m-sheet .side-head { padding: 0; }
+  .m-sheet .side-later { margin: 6px 0 0; }
+  /* 50 skeleton: CTA button placeholder is full width like the real mobile CTA */
+  .cta-bar .cta-act > .fee-sk { width: 100% !important; height: 46px !important; }
+  .m-sheet .tl-btn { padding: 6px 0; }
+  .m-sheet .tl-step:not(:last-child)::after { left: 15.5px; }
+  .m-close { width: 44px; height: 44px; }
+  /* "Back to dashboard" in the application: a 44px target that matches the menu button */
+  .nav-back { width: 44px; height: 44px; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+}
 
 /* Prototype-only helpers (not part of the product): dashed amber, small, clearly labelled. */
 .proto-fill { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1.5px dashed var(--ambL); background: var(--ambBg); border-radius: 8px; padding: 8px 12px; }
 .proto-fill > span { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--amb); }
+
+/* ---- Left panel: clearer grouping, spacing and hierarchy ---- */
+.lead-side { padding: 28px 20px 18px; }
+.lead-side .side-sec, .m-sheet .side-sec { margin: 0 0 24px !important; }
+.lead-side .side-sec .lbl, .lead-side .side-head .lbl, .m-sheet .side-sec .lbl, .m-sheet .side-head .lbl {
+  font-size: 11px; font-weight: 700; letter-spacing: .09em; color: #7d8681; margin: 0 0 10px; padding-left: 2px; text-transform: uppercase;
+}
+.lead-side .side-appid { padding: 8px 8px 8px 14px; border-color: var(--line); }
+.lead-side .side-appid b { font-size: 14px; font-weight: 600; letter-spacing: .3px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lead-side .prog-card, .m-sheet .prog-card { gap: 4px; padding: 12px 14px; }
+.prog-card b { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.prog-card span { font-size: 12.5px; line-height: 1.45; color: var(--m2); }
+.lead-side .side-head, .m-sheet .side-head { padding: 22px 2px 0; margin: 0 0 12px; border-top: 1px solid var(--line); }
+.lead-side .side-head .lbl, .m-sheet .side-head .lbl { margin: 0; }
+.lead-side .side-head .prog, .m-sheet .side-head .prog {
+  font-size: 11px; font-weight: 700; color: var(--gd); background: var(--tint); border: 1px solid var(--tl); border-radius: 999px; padding: 1px 8px;
+}
+.lead-side .tl-btn, .m-sheet .tl-btn { padding: 8px 6px; gap: 14px; align-items: start; }
+.lead-side .tl-step:not(:last-child)::after { left: 21.5px; }
+.lead-side .tl-txt, .m-sheet .tl-txt { padding-top: 1px; gap: 3px; line-height: 1.35; }
+.lead-side .tl-txt b, .m-sheet .tl-txt b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.lead-side .tl-txt span, .m-sheet .tl-txt span { font-size: 12px; font-weight: 500; color: #7d8681; }
+.lead-side .tl-step.on .tl-txt b { color: var(--gd); font-weight: 700; }
+.lead-side .tl-step.on .tl-txt span { color: var(--g); }
+.lead-side .tl-step.todo:not(.open) .tl-txt b { color: #a3aaa6; font-weight: 500; }
+.lead-side .tl-step.todo:not(.open) .tl-txt span { color: #b6bcb8; }
+.lead-side .side-foot { padding: 14px 2px 0; }
+.lead-side .tl-step:not(:last-child)::after, .m-sheet .tl-step:not(:last-child)::after { left: 21.5px; top: 44px; bottom: -14px; }

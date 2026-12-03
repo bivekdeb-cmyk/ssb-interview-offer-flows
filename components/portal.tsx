@@ -3,7 +3,7 @@
 // Same design system as the SSB lead dashboard. Screens render inside <PortalFrame>.
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, CaretDown, Check, Copy, Headset, List, LockSimple, X, CalendarBlank, Exam, ClipboardText, Receipt} from "@phosphor-icons/react";
+import { ArrowLeft, CaretDown, Check, Copy, Headset, List, LockSimple, X, CalendarBlank, Exam, ClipboardText, Receipt, SignOut } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { State, steps, StepId, fmt } from "@/lib/model";
 import { appSections } from "@/lib/slices/extra";
@@ -80,7 +80,7 @@ function AppId() {
   const { s, update } = useStore();
   const id = s.student.appId;
   return (
-    <div className="side-sec" style={{ margin: 0 }}>
+    <div className="side-sec">
       <span className="lbl">APPLICATION ID</span>
       <div className="side-appid">
         <b>{id}</b>
@@ -100,11 +100,11 @@ function AppId() {
 function ProgramCard() {
   const { s } = useStore();
   return (
-    <div className="side-sec" style={{ margin: 0 }}>
+    <div className="side-sec">
       <span className="lbl">PROGRAMME</span>
       <div className="prog-card">
-        <b>{s.student.program}</b>
-        <span>{s.student.school} · Batch of 2030</span>
+        <b>{s.student.program} · Intake 2027</b>
+        <span>{s.student.school}</span>
       </div>
     </div>
   );
@@ -116,6 +116,9 @@ function ProgressList({ label, items, later }: { label: string; items: Item[]; l
   // "Review and submit" isn't a section: the counter covers the 3 sections only (3/3 · then Review).
   const counted = items.filter((x) => x.id !== "review");
   const done = counted.filter((x) => x.state === "done").length;
+  // Locked rows explain what unlocks them (hover/focus tooltip + screen-reader text).
+  const gate = items.find((x) => x.state !== "done" && x.state !== "locked")?.title;
+  const lockTip = gate ? `Unlocks after you finish “${gate}”` : "Unlocks after the earlier steps";
   return (
     <>
       <div className="side-head">
@@ -140,6 +143,8 @@ function ProgressList({ label, items, later }: { label: string; items: Item[]; l
             <li key={x.id} className={`tl-step ${cls}`} aria-current={x.state === "on" ? "step" : undefined}>
               {x.onClick && x.state !== "locked" ? (
                 <button className="tl-btn" onClick={x.onClick}>{inner}</button>
+              ) : x.state === "locked" ? (
+                <div className="tl-btn" tabIndex={0} title={lockTip} aria-label={`${x.title}: locked. ${lockTip}`}>{inner}</div>
               ) : (
                 <div className="tl-btn">{inner}</div>
               )}
@@ -194,6 +199,24 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
   const { label, items } = useItems(mode);
   const first = s.counsellor.name.split(" ")[0];
   const setMenu = (v: boolean) => update((d) => (d.ui.menu = v));
+  const [acct, setAcct] = React.useState(false);
+  const acctRef = React.useRef<HTMLDivElement>(null);
+  const sheetClose = React.useRef<HTMLButtonElement>(null);
+  // Esc closes the account menu and the mobile menu sheet; clicking outside closes the account menu.
+  React.useEffect(() => {
+    if (!acct && !s.ui.menu) return;
+    if (s.ui.menu) sheetClose.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAcct(false);
+      if (s.ui.menu) update((d) => (d.ui.menu = false));
+    };
+    const click = (e: MouseEvent) => { if (acctRef.current && !acctRef.current.contains(e.target as Node)) setAcct(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", click);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); };
+  }, [acct, s.ui.menu, update]);
+  const logOut = () => update((d) => { d.ui.menu = false; d.ui.toast = { text: "Log out isn't part of this prototype — your progress is saved", tone: "ok" }; });
   return (
     <div className="frame">
       <div className="appnav">
@@ -210,7 +233,18 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
             Talk to {first}, your counsellor
           </button>
           <span className="nav-sep" />
-          <span className="nav-profile"><Avatar src={AVATAR} /> {s.student.name} <CaretDown size={14} className="muted" /></span>
+          <div className="nav-acct" ref={acctRef}>
+            <button className="nav-profile" aria-haspopup="menu" aria-expanded={acct} onClick={() => setAcct(!acct)}>
+              <Avatar src={AVATAR} /> {s.student.name} <CaretDown size={14} className="muted" />
+            </button>
+            {acct && (
+              <div className="acct-pop" role="menu" aria-label="Account">
+                <div className="acct-who"><b>{s.student.name}</b><span>{s.student.email}</span></div>
+                <div className="acct-id"><span>Application ID</span><b>{s.student.appId}</b></div>
+                <button role="menuitem" className="acct-item" onClick={() => { setAcct(false); logOut(); }}><SignOut size={16} /> Log out</button>
+              </div>
+            )}
+          </div>
           <button className="m-burger" aria-label="Open menu" aria-expanded={s.ui.menu} onClick={() => setMenu(true)}>
             <List size={22} />
           </button>
@@ -233,13 +267,14 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
           <div className="m-sheet" role="dialog" aria-modal aria-label="Menu" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
               <span className="row" style={{ gap: 10, flexWrap: "nowrap", minWidth: 0 }}><Avatar src={AVATAR} size={40} /><span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}><b>{s.student.name}</b><span className="small muted">{s.student.email}</span></span></span>
-              <button className="m-close" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} /></button>
+              <button ref={sheetClose} className="m-close" aria-label="Close menu" onClick={() => setMenu(false)}><X size={20} /></button>
             </div>
             <AppId />
             <ProgramCard />
             <div><ProgressList label={label} items={items} later={mode === "dashboard" && s.done.later} /></div>
             {mode === "application" && <Link className="m-item" href="/dashboard" onClick={() => setMenu(false)}><ArrowLeft size={18} /> Back to dashboard</Link>}
             <button className="m-item" onClick={() => update((d) => { d.ui.menu = false; talkToCounsellor(d); })}><Headset size={18} /> Talk to {first}, your counsellor</button>
+            <button className="m-item" onClick={logOut}><SignOut size={18} /> Log out</button>
             <div className="m-foot">SSB Admissions Portal · Privacy policy</div>
           </div>
         </div>
@@ -250,6 +285,7 @@ export function PortalFrame({ mode, children }: { mode: "dashboard" | "applicati
           <ProgramCard />
           <ProgressList label={label} items={items} later={mode === "dashboard" && s.done.later} />
           <div className="side-foot">
+            <span className="side-help">Questions? Call <a href={`tel:${s.counsellor.phone.replace(/\s/g, "")}`}>{s.counsellor.phone}</a></span>
             <span>SSB Admissions Portal</span>
             <span aria-hidden>·</span>
             <a href="#" onClick={(e) => e.preventDefault()}>Privacy policy</a>
